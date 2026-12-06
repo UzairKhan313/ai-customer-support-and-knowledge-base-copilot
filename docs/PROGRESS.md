@@ -1,0 +1,114 @@
+# Progress Tracker — AI Support Copilot
+
+Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
+
+**Current module:** M01 · Initialize Repository
+**Last updated:** 2026-12-06
+
+---
+
+## Phase 0 — Project Setup
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M01 | Initialize Repository | 🟡 | | |
+| M02 | Docker Infrastructure | ⬜ | | |
+| M03 | Initialize Backend | ⬜ | | |
+| M04 | Initialize Frontend | ⬜ | | |
+| M05 | Connect Backend to Database | ⬜ | | |
+| M06 | Database Migrations | ⬜ | | |
+| M07 | Frontend API Client | ⬜ | | |
+
+## Phase 1 — Authentication
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M08 | User Model | ⬜ | | |
+| M09 | Signup & Login API | ⬜ | | |
+| M10 | Refresh Token & Logout | ⬜ | | |
+| M11 | Current User Dependency | ⬜ | | |
+| M12 | Frontend Auth Pages | ⬜ | | |
+| M13 | Frontend Session Handling | ⬜ | | |
+| M14 | Google OAuth | ⬜ | | |
+
+## Phase 2 — Organizations & Multi-Tenancy
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M15 | Organization Model | ⬜ | | |
+| M16 | Tenant Scoping | ⬜ | | |
+| M17 | Team Invitations | ⬜ | | |
+| M18 | Dashboard Shell | ⬜ | | |
+
+## Phase 3 — Knowledge Base Ingestion
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M19 | File Storage Service | ⬜ | | |
+| M20 | Document Model & Upload API | ⬜ | | |
+| M21 | Background Worker Setup | ⬜ | | |
+| M22 | PDF Text Extraction | ⬜ | | |
+| M23 | DOCX & TXT Extraction | ⬜ | | |
+| M24 | Website URL Ingestion | ⬜ | | |
+| M25 | Text Chunking | ⬜ | | |
+| M26 | Duplicate Detection | ⬜ | | |
+| M27 | Embedding Service | ⬜ | | |
+| M28 | Chunk Storage & Indexes | ⬜ | | |
+| M29 | Ingestion Pipeline | ⬜ | | |
+| M30 | Knowledge Base UI | ⬜ | | |
+
+## Phase 4 — RAG Engine & Chat
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M31 | LLM Service | ⬜ | | |
+| M32 | Dense (Vector) Retrieval | ⬜ | | |
+| M33 | Basic Answer Endpoint | ⬜ | | |
+| M34 | Conversations & Messages | ⬜ | | |
+| M35 | Streaming Responses | ⬜ | | |
+| M36 | Chat UI (Dashboard) | ⬜ | | 🏁 MVP milestone |
+| M37 | Keyword Search | ⬜ | | |
+| M38 | Hybrid Search with RRF | ⬜ | | |
+| M39 | Cross-Encoder Reranking | ⬜ | | |
+| M40 | Query Rewriting | ⬜ | | |
+| M41 | Full Retrieval Pipeline | ⬜ | | |
+| M42 | Retrieval Logging | ⬜ | | |
+
+## Phase 5 — Assistant & Embeddable Widget
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M43 | Assistant Model & API | ⬜ | | |
+| M44 | Assistant Settings UI | ⬜ | | |
+| M45 | Public API Keys | ⬜ | | |
+| M46 | Public Chat API & Rate Limiting | ⬜ | | |
+| M47 | Embed Chat Page | ⬜ | | |
+| M48 | Widget Script | ⬜ | | |
+
+## Phase 6 — Analytics & Feedback
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M49 | User Feedback | ⬜ | | |
+| M50 | Unanswered Question Detection | ⬜ | | |
+| M51 | Analytics API | ⬜ | | |
+| M52 | Analytics Dashboard | ⬜ | | |
+
+## Phase 7 — RAG Evaluation
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M53 | Evaluation Dataset | ⬜ | | |
+| M54 | Retrieval Metrics | ⬜ | | |
+| M55 | RAGAS Evaluation Runner | ⬜ | | |
+| M56 | Retrieval Comparison Experiments | ⬜ | | |
+| M57 | Live Hallucination Check | ⬜ | | |
+
+## Phase 8 — Quality & Launch
+| Module | Name | Status | Completed on | Notes |
+|---|---|---|---|---|
+| M58 | Backend Tests | ⬜ | | |
+| M59 | CI Pipeline | ⬜ | | |
+| M60 | Deployment | ⬜ | | |
+| M61 | Documentation & Portfolio | ⬜ | | 🏁 Portfolio milestone |
+
+---
+
+## Progress Log
+Add one entry each time you finish a module (newest at the top).
+
+| Date | Module | What was done | Issues / learnings |
+|---|---|---|---|
+| 2026-12-06 | — | Project planned, PRD written, progress tracker created | — |
