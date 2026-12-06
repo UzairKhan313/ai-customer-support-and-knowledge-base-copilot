@@ -47,3 +47,11 @@ Lint & format:
 uv run python -m ruff check .
 uv run python -m ruff format .
 ```
+
+### 3. Run the frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+App: http://localhost:3000
