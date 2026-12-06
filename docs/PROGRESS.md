@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 
-**Current module:** M05 · Connect Backend to Database
+**Current module:** M06 · Database Migrations
 **Last updated:** 2026-12-06
 
 ---
@@ -14,8 +14,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 | M02 | Docker Infrastructure | ✅ | 2026-12-06 | MinIO replaced by RustFS (MinIO free images discontinued). Only postgres + redis started; storage deferred to M19 |
 | M03 | Initialize Backend | ✅ | 2026-12-06 | uv + official Python 3.12 (Smart App Control blocks uv's Python and .venv .exe launchers → use `uv run python -m <tool>`) |
 | M04 | Initialize Frontend | ✅ | 2026-12-06 | Next.js 16.5, React 19, Tailwind 4, shadcn (aria-nova / React Aria style), landing page |
-| M05 | Connect Backend to Database | 🟡 | | |
-| M06 | Database Migrations | ⬜ | | |
+| M05 | Connect Backend to Database | ✅ | 2026-12-06 | Async SQLAlchemy + asyncpg, get_db/DbSession, /health checks DB (503 if down), lifespan disposes engine. Pure-Python SQLAlchemy wheel via [tool.uv.sources] (Windows block) |
+| M06 | Database Migrations | 🟡 | | |
 | M07 | Frontend API Client | ⬜ | | |
 
 ## Phase 1 — Authentication
@@ -111,6 +111,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-06 | M05 | database.py (engine, session factory, Base with naming convention, get_db), DB health check, lifespan | SQLAlchemy compiled ext blocked by Smart App Control → pure-Python wheel; asyncpg OK. Expect more blocks with ML packages (M22+) → consider WSL |
 | 2026-12-06 | M04 | create-next-app (src dir, @/* alias), shadcn init + button/input/label/card/sonner, layout metadata + Toaster, landing page | `&` in folder name broke npm .cmd shims → renamed folder to ai-customer-support-and-knowledge-base-copilot and rebuilt .venv |
 | 2026-12-06 | M03 | FastAPI app factory, pydantic-settings config (reads root .env), /api/v1/health, CORS, ruff | Windows Application Control blocked uv-managed Python and uvicorn.exe → official Python + `python -m uvicorn`; VS Code needed restart for uv PATH |
 | 2026-12-06 | M02 | docker-compose.yml (pgvector/pg16, redis 7, rustfs), S3_* env vars, README getting started | MinIO images no longer published → switched to RustFS; storage container deferred to M19 |

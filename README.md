@@ -55,3 +55,10 @@ npm install
 npm run dev
 ```
 App: http://localhost:3000
+
+
+Database migrations:
+```bash
+uv run python -m alembic upgrade head        # apply all migrations
+uv run python -m alembic revision --autogenerate -m "describe change"   # create a new one
+```
