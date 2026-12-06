@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 
-**Current module:** M02 · Docker Infrastructure
+**Current module:** M03 · Initialize Backend
 **Last updated:** 2026-12-06
 
 ---
@@ -11,8 +11,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
 | M01 | Initialize Repository | ✅ | 2026-12-06 | Empty backend/frontend folders not tracked yet (filled in M03/M04) |
-| M02 | Docker Infrastructure | 🟡 | | |
-| M03 | Initialize Backend | ⬜ | | |
+| M02 | Docker Infrastructure | ✅ | 2026-12-06 | MinIO replaced by RustFS (MinIO free images discontinued). Only postgres + redis started; storage deferred to M19 |
+| M03 | Initialize Backend | 🟡 | | |
 | M04 | Initialize Frontend | ⬜ | | |
 | M05 | Connect Backend to Database | ⬜ | | |
 | M06 | Database Migrations | ⬜ | | |
@@ -40,7 +40,7 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 ## Phase 3 — Knowledge Base Ingestion
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M19 | File Storage Service | ⬜ | | |
+| M19 | File Storage Service | ⬜ | | First start storage: `docker compose up -d storage`, log in to console :9001, create `documents` bucket |
 | M20 | Document Model & Upload API | ⬜ | | |
 | M21 | Background Worker Setup | ⬜ | | |
 | M22 | PDF Text Extraction | ⬜ | | |
@@ -111,5 +111,6 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-06 | M02 | docker-compose.yml (pgvector/pg16, redis 7, rustfs), S3_* env vars, README getting started | MinIO images no longer published → switched to RustFS; storage container deferred to M19 |
 | 2026-12-06 | M01 | Repo initialized, .gitignore, .gitattributes, .env.example, README, docs tracked; pushed to GitHub | Created .env instead of .env.example at first; docs/ was ignored at first — both fixed |
 | 2026-12-06 | — | Project planned, PRD written, progress tracker created | — |

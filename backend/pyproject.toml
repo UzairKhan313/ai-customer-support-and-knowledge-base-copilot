@@ -1,0 +1,33 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "FastAPI backend for AI Customer Support & Knowledge Base Copilot"
+readme = "README.md"
+authors = [
+    { name = "Uzair khan", email = "uzairkhaan2003@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.2",
+    "pydantic-settings>=2.16.4",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[tool.uv]
+# This is an application, not a library: don't build/install it as a package
+package = false
+# Use the official signed Python from python.org (uv's downloaded Python is blocked by Windows)
+python-preference = "only-system"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import sorting, B: common bugs, UP: modern Python syntax
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,38 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# .env lives in the repo root: backend/app/core/config.py -> parents[3] = repo root
+ROOT_DIR = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ROOT_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",  # .env also has frontend/docker vars we don't need here
+    )
+
+    app_name: str = "AI Support Copilot API"
+    app_env: str = "development"
+    api_v1_prefix: str = "/api/v1"
+
+    # Comma-separated in .env, e.g. "http://localhost:3000,http://127.0.0.1:3000"
+    backend_cors_origins: str = "http://localhost:3000"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.backend_cors_origins.split(",") if o.strip()]
+
+    @property
+    def is_development(self) -> bool:
+        return self.app_env == "development"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

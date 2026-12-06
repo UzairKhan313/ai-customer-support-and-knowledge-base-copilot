@@ -33,3 +33,17 @@ docker compose up -d
 | Redis | localhost:6379 |
 | Storage API (S3) | http://localhost:9000 |
 | Storage console | http://localhost:9001 |
+
+### 2. Run the backend
+```bash
+cd backend
+uv sync
+uv run python -m uvicorn app.main:app --reload --port 8000
+```
+API docs: http://localhost:8000/docs
+
+Lint & format:
+```bash
+uv run python -m ruff check .
+uv run python -m ruff format .
+```
