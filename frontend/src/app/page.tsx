@@ -1,4 +1,5 @@
 import { ChartColumnIcon, MessageSquareIcon, SearchIcon, UploadIcon } from "lucide-react";
+import { BackendStatus } from "@/components/shared/backend-status";
 
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,6 +64,7 @@ export default function HomePage() {
           </Card>
         ))}
       </section>
+       <BackendStatus />
     </main>
   );
 }
