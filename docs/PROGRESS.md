@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 
-**Current module:** M01 · Initialize Repository
+**Current module:** M02 · Docker Infrastructure
 **Last updated:** 2026-12-06
 
 ---
@@ -10,8 +10,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 ## Phase 0 — Project Setup
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M01 | Initialize Repository | 🟡 | | |
-| M02 | Docker Infrastructure | ⬜ | | |
+| M01 | Initialize Repository | ✅ | 2026-12-06 | Empty backend/frontend folders not tracked yet (filled in M03/M04) |
+| M02 | Docker Infrastructure | 🟡 | | |
 | M03 | Initialize Backend | ⬜ | | |
 | M04 | Initialize Frontend | ⬜ | | |
 | M05 | Connect Backend to Database | ⬜ | | |
@@ -111,4 +111,5 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-06 | M01 | Repo initialized, .gitignore, .gitattributes, .env.example, README, docs tracked; pushed to GitHub | Created .env instead of .env.example at first; docs/ was ignored at first — both fixed |
 | 2026-12-06 | — | Project planned, PRD written, progress tracker created | — |
