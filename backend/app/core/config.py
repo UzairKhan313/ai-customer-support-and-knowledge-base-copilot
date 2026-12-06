@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     # Comma-separated in .env, e.g. "http://localhost:3000,http://127.0.0.1:3000"
     backend_cors_origins: str = "http://localhost:3000"
+    database_url: str
 
     @property
     def cors_origins(self) -> list[str]:

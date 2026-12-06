@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 
-**Current module:** M04 · Initialize Frontend
+**Current module:** M05 · Connect Backend to Database
 **Last updated:** 2026-12-06
 
 ---
@@ -13,8 +13,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 | M01 | Initialize Repository | ✅ | 2026-12-06 | Empty backend/frontend folders not tracked yet (filled in M03/M04) |
 | M02 | Docker Infrastructure | ✅ | 2026-12-06 | MinIO replaced by RustFS (MinIO free images discontinued). Only postgres + redis started; storage deferred to M19 |
 | M03 | Initialize Backend | ✅ | 2026-12-06 | uv + official Python 3.12 (Smart App Control blocks uv's Python and .venv .exe launchers → use `uv run python -m <tool>`) |
-| M04 | Initialize Frontend | 🟡 | | |
-| M05 | Connect Backend to Database | ⬜ | | |
+| M04 | Initialize Frontend | ✅ | 2026-12-06 | Next.js 16.5, React 19, Tailwind 4, shadcn (aria-nova / React Aria style), landing page |
+| M05 | Connect Backend to Database | 🟡 | | |
 | M06 | Database Migrations | ⬜ | | |
 | M07 | Frontend API Client | ⬜ | | |
 
@@ -111,6 +111,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-06 | M04 | create-next-app (src dir, @/* alias), shadcn init + button/input/label/card/sonner, layout metadata + Toaster, landing page | `&` in folder name broke npm .cmd shims → renamed folder to ai-customer-support-and-knowledge-base-copilot and rebuilt .venv |
 | 2026-12-06 | M03 | FastAPI app factory, pydantic-settings config (reads root .env), /api/v1/health, CORS, ruff | Windows Application Control blocked uv-managed Python and uvicorn.exe → official Python + `python -m uvicorn`; VS Code needed restart for uv PATH |
 | 2026-12-06 | M02 | docker-compose.yml (pgvector/pg16, redis 7, rustfs), S3_* env vars, README getting started | MinIO images no longer published → switched to RustFS; storage container deferred to M19 |
 | 2026-12-06 | M01 | Repo initialized, .gitignore, .gitattributes, .env.example, README, docs tracked; pushed to GitHub | Created .env instead of .env.example at first; docs/ was ignored at first — both fixed |
