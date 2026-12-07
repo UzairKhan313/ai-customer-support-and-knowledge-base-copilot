@@ -34,7 +34,9 @@ async def login(data: LoginRequest, db: DbSession) -> TokenResponse:
             headers={"WWW-Authenticate": "Bearer"},
         )
     if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is disabled")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="This account is disabled"
+        )
 
     return TokenResponse(
         access_token=create_access_token(str(user.id)),

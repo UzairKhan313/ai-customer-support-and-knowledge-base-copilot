@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 
-**Current module:** M09 · Signup & Login API
+**Current module:** M10 · Refresh Token & Logout
 **Last updated:** 2026-12-07
 
 ---
@@ -24,8 +24,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
 | M08 | User Model | ✅ | 2026-12-07 | UUID pk + timestamp mixins, users table (migration 178dd418ed1b), UserCreate/UserRead schemas, Argon2 hashing (pwdlib), 4 pytest tests |
-| M09 | Signup & Login API | 🟡 | | |
-| M10 | Refresh Token & Logout | ⬜ | | |
+| M09 | Signup & Login API | ✅ | 2026-12-07 | POST /auth/signup (201/409/422), POST /auth/login (JWT HS256, 15 min; 401 generic msg, 403 disabled), user_service layer, NormalizedEmail, dummy-hash timing protection, 8 tests |
+| M10 | Refresh Token & Logout | 🟡 | | |
 | M11 | Current User Dependency | ⬜ | | |
 | M12 | Frontend Auth Pages | ⬜ | | |
 | M13 | Frontend Session Handling | ⬜ | | |
@@ -113,6 +113,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-07 | M09 | Route → service → model layering; PyJWT access tokens; email normalisation in schema; IntegrityError as duplicate guard; run_in_threadpool for Argon2 | Decoding token in terminal: placeholder text pasted → 'Not enough segments'; use Invoke-RestMethod to fetch token |
 | 2026-12-07 | M08 | First real table via autogenerate; model vs schema separation; password hashing; pytest set up | Remember: normalise email to lowercase in M09 signup/login |
 | 2026-12-06 | M07 | API client + TanStack Query + backend status badge (online / DB unavailable / offline) | Next.js reads env only from frontend/ → separate .env.local; added !.env.example to frontend/.gitignore |
 | 2026-12-06 | M06 | alembic init -t async, env.py wired to settings/models, compare_type, migration `enable pgvector extension`, README migration commands | Generated template failed ruff → modernized script.py.mako so future migrations are clean |

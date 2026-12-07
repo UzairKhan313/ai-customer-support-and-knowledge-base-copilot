@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
-from app.schemas.common import NormalizedEmail
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.schemas.common import NormalizedEmail
 
 
 class UserCreate(BaseModel):
