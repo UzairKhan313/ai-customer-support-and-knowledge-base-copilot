@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # Comma-separated in .env, e.g. "http://localhost:3000,http://127.0.0.1:3000"
     backend_cors_origins: str = "http://localhost:3000"
     database_url: str
+    # JWT (access tokens)
+    jwt_secret_key: str  # required: no default, must come from .env
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 15
 
     @property
     def cors_origins(self) -> list[str]:

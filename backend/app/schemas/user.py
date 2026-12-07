@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from app.schemas.common import NormalizedEmail
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -7,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 class UserCreate(BaseModel):
     """What the client sends to sign up."""
 
-    email: EmailStr
+    email: NormalizedEmail
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, max_length=255)
 
