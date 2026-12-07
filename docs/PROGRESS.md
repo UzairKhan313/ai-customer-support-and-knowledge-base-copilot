@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 
-**Current module:** M11 · Current User Dependency
+**Current module:** M12 · Frontend Auth Pages
 **Last updated:** 2026-12-08
 
 ---
@@ -26,8 +26,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 | M08 | User Model | ✅ | 2026-12-07 | UUID pk + timestamp mixins, users table (migration 178dd418ed1b), UserCreate/UserRead schemas, Argon2 hashing (pwdlib), 4 pytest tests |
 | M09 | Signup & Login API | ✅ | 2026-12-07 | POST /auth/signup (201/409/422), POST /auth/login (JWT HS256, 15 min; 401 generic msg, 403 disabled), user_service layer, NormalizedEmail, dummy-hash timing protection, 8 tests |
 | M10 | Refresh Token & Logout | ✅ | 2026-12-08 | refresh_tokens table (FK users CASCADE, SHA-256 hash only), httpOnly/SameSite=Lax cookie on /api/v1/auth, rotation + reuse detection, /auth/refresh, /auth/logout (204), 11 tests |
-| M11 | Current User Dependency | 🟡 | | |
-| M12 | Frontend Auth Pages | ⬜ | | |
+| M11 | Current User Dependency | ✅ | 2026-12-08 | app/api/deps.py: get_current_user (HTTPBearer → JWT → user lookup → is_active), CurrentUser type, GET /auth/me, Swagger Authorize button, 15 tests |
+| M12 | Frontend Auth Pages | 🟡 | | |
 | M13 | Frontend Session Handling | ⬜ | | |
 | M14 | Google OAuth | ⬜ | | |
 
@@ -113,6 +113,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-08 | M11 | FastAPI dependencies as typed per-route middleware; 401 vs 403; distinct 'Token expired' message for frontend refresh | 'Not found' when testing /me: full path is /api/v1/auth/me; old tokens give 'User not found' after DB reset |
 | 2026-12-08 | M10 | Hybrid auth: stateless access JWT + stored (hashed) refresh token; first foreign key; cookie security (httpOnly, SameSite, path) | Discussed stateless vs hybrid: only refresh tokens are stored (hashed), access tokens never; DB-backed state still scales horizontally |
 | 2026-12-07 | M09 | Route → service → model layering; PyJWT access tokens; email normalisation in schema; IntegrityError as duplicate guard; run_in_threadpool for Argon2 | Decoding token in terminal: placeholder text pasted → 'Not enough segments'; use Invoke-RestMethod to fetch token |
 | 2026-12-07 | M08 | First real table via autogenerate; model vs schema separation; password hashing; pytest set up | Remember: normalise email to lowercase in M09 signup/login |

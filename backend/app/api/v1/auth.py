@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, HTTPException, Response, status
 
+from app.api.deps import CurrentUser
 from app.core.config import settings
 from app.core.database import DbSession
 from app.core.security import create_access_token
@@ -111,3 +112,9 @@ async def logout(db: DbSession, response: Response, refresh_token: RefreshCookie
     if refresh_token:
         await token_service.revoke_refresh_token(db, refresh_token)
     _clear_refresh_cookie(response)
+
+
+@router.get("/me", response_model=UserRead)
+async def me(current_user: CurrentUser) -> User:
+    """Return the currently logged-in user."""
+    return current_user
