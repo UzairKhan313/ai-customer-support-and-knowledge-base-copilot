@@ -38,6 +38,7 @@ docker compose up -d
 ```bash
 cd backend
 uv sync
+uv run python -m alembic upgrade head    # apply database migrations
 uv run python -m uvicorn app.main:app --reload --port 8000
 ```
 API docs: http://localhost:8000/docs
@@ -48,17 +49,22 @@ uv run python -m ruff check .
 uv run python -m ruff format .
 ```
 
-### 3. Run the frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-App: http://localhost:3000
-
-
 Database migrations:
 ```bash
 uv run python -m alembic upgrade head        # apply all migrations
 uv run python -m alembic revision --autogenerate -m "describe change"   # create a new one
 ```
+
+Tests:
+```bash
+uv run python -m pytest
+```
+
+### 3. Run the frontend
+```bash
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+App: http://localhost:3000

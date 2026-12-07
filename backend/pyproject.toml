@@ -10,7 +10,9 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.165.2",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.55.0",
@@ -24,6 +26,7 @@ python-preference = "only-system"
 
 [dependency-groups]
 dev = [
+    "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
 
@@ -39,3 +42,7 @@ select = ["E", "F", "I", "B", "UP"]
 # Pure-Python SQLAlchemy wheel (no compiled .pyd files) — Windows Smart App Control
 # blocks SQLAlchemy's compiled speed-ups. Remove this if the backend moves to WSL/Linux.
 sqlalchemy = { url = "https://files.pythonhosted.org/packages/1d/b2/f7d6a749946b0e032f322f2fa8088084717b5a1aa75432bd9496f2f58518/sqlalchemy-2.1.10-py3-none-any.whl" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -2,8 +2,8 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 
-**Current module:** M06 · Database Migrations
-**Last updated:** 2026-12-06
+**Current module:** M09 · Signup & Login API
+**Last updated:** 2026-12-07
 
 ---
 
@@ -15,14 +15,16 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 | M03 | Initialize Backend | ✅ | 2026-12-06 | uv + official Python 3.12 (Smart App Control blocks uv's Python and .venv .exe launchers → use `uv run python -m <tool>`) |
 | M04 | Initialize Frontend | ✅ | 2026-12-06 | Next.js 16.5, React 19, Tailwind 4, shadcn (aria-nova / React Aria style), landing page |
 | M05 | Connect Backend to Database | ✅ | 2026-12-06 | Async SQLAlchemy + asyncpg, get_db/DbSession, /health checks DB (503 if down), lifespan disposes engine. Pure-Python SQLAlchemy wheel via [tool.uv.sources] (Windows block) |
-| M06 | Database Migrations | 🟡 | | |
-| M07 | Frontend API Client | ⬜ | | |
+| M06 | Database Migrations | ✅ | 2026-12-06 | Alembic (async template), env.py reads DATABASE_URL + Base.metadata, dated file names, modern script.py.mako; first migration enables pgvector (c776185a37db) |
+| M07 | Frontend API Client | ✅ | 2026-12-06 | frontend/.env.local (NEXT_PUBLIC_API_URL), lib/api.ts (ApiError, JSON, credentials), TanStack Query provider, useHealth + BackendStatus badge (components/shared/) |
+
+> 🏁 **Phase 0 complete — 2026-12-06**
 
 ## Phase 1 — Authentication
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M08 | User Model | ⬜ | | |
-| M09 | Signup & Login API | ⬜ | | |
+| M08 | User Model | ✅ | 2026-12-07 | UUID pk + timestamp mixins, users table (migration 178dd418ed1b), UserCreate/UserRead schemas, Argon2 hashing (pwdlib), 4 pytest tests |
+| M09 | Signup & Login API | 🟡 | | |
 | M10 | Refresh Token & Logout | ⬜ | | |
 | M11 | Current User Dependency | ⬜ | | |
 | M12 | Frontend Auth Pages | ⬜ | | |
@@ -111,6 +113,9 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-07 | M08 | First real table via autogenerate; model vs schema separation; password hashing; pytest set up | Remember: normalise email to lowercase in M09 signup/login |
+| 2026-12-06 | M07 | API client + TanStack Query + backend status badge (online / DB unavailable / offline) | Next.js reads env only from frontend/ → separate .env.local; added !.env.example to frontend/.gitignore |
+| 2026-12-06 | M06 | alembic init -t async, env.py wired to settings/models, compare_type, migration `enable pgvector extension`, README migration commands | Generated template failed ruff → modernized script.py.mako so future migrations are clean |
 | 2026-12-06 | M05 | database.py (engine, session factory, Base with naming convention, get_db), DB health check, lifespan | SQLAlchemy compiled ext blocked by Smart App Control → pure-Python wheel; asyncpg OK. Expect more blocks with ML packages (M22+) → consider WSL |
 | 2026-12-06 | M04 | create-next-app (src dir, @/* alias), shadcn init + button/input/label/card/sonner, layout metadata + Toaster, landing page | `&` in folder name broke npm .cmd shims → renamed folder to ai-customer-support-and-knowledge-base-copilot and rebuilt .venv |
 | 2026-12-06 | M03 | FastAPI app factory, pydantic-settings config (reads root .env), /api/v1/health, CORS, ruff | Windows Application Control blocked uv-managed Python and uvicorn.exe → official Python + `python -m uvicorn`; VS Code needed restart for uv PATH |
