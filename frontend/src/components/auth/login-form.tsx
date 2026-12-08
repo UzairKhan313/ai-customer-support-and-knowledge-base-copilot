@@ -2,10 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { FormField } from "@/components/shared/form-field";
 import { PasswordInput } from "@/components/shared/password-input";
 import { Button } from "@/components/ui/button";
@@ -18,20 +18,18 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useLogin } from "@/hooks/use-auth-mutations";
 import { ApiError } from "@/lib/api";
 import { applyServerValidationErrors } from "@/lib/form-errors";
 import { type LoginValues, loginSchema } from "@/lib/validations/auth";
 
 export function LoginForm({ defaultEmail = "" }: { defaultEmail?: string }) {
-  const router = useRouter();
-  const login = useLogin();
+  const { login } = useAuth();
 
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: defaultEmail, password: "" },
@@ -39,10 +37,9 @@ export function LoginForm({ defaultEmail = "" }: { defaultEmail?: string }) {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await login.mutateAsync(values);
-      // M13: save the access token in the auth session here
-      toast.success("Welcome back!");
-      router.push("/");
+      const user = await login(values);
+      toast.success(`Welcome back${user.full_name ? `, ${user.full_name}` : ""}!`);
+      // No router.push here: <GuestOnly> redirects to ?next=... or /dashboard
     } catch (error) {
       if (applyServerValidationErrors(error, setError)) return;
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -94,8 +91,8 @@ export function LoginForm({ defaultEmail = "" }: { defaultEmail?: string }) {
         </CardContent>
 
         <CardFooter className="mt-4 flex flex-col gap-3">
-          <Button type="submit" className="w-full" isDisabled={login.isPending}>
-            {login.isPending ? "Logging in…" : "Log in"}
+          <Button type="submit" className="w-full" isDisabled={isSubmitting}>
+            {isSubmitting ? "Logging in…" : "Log in"}
           </Button>
           <p className="text-sm text-muted-foreground">
             No account?{" "}

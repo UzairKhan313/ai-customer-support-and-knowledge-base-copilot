@@ -1,4 +1,11 @@
+import { getAccessToken, setAccessToken } from "@/lib/auth-token";
+import type { TokenResponse } from "@/types/api";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+
+// On these endpoints a 401 means "wrong credentials / no session", not "token expired",
+// so we must NOT try to refresh and retry.
+const NO_REFRESH_PATHS = ["/auth/login", "/auth/signup", "/auth/refresh", "/auth/logout"];
 
 /** Error thrown for any non-2xx response, carrying the HTTP status and body. */
 export class ApiError extends Error {
@@ -25,8 +32,41 @@ function getErrorMessage(data: unknown, status: number): string {
   return `Request failed with status ${status}`;
 }
 
-export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+let refreshPromise: Promise<string | null> | null = null;
+
+/**
+ * Get a new access token using the httpOnly refresh cookie.
+ * Concurrent callers share ONE request: two parallel refreshes would send the same
+ * refresh token twice, which the backend treats as token theft (reuse detection, M10)
+ * and would log the user out everywhere.
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  refreshPromise ??= (async () => {
+    try {
+      const res = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const token = res.ok ? ((await res.json()) as TokenResponse).access_token : null;
+      setAccessToken(token);
+      return token;
+    } catch {
+      setAccessToken(null);
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestOptions = {},
+  retryOnUnauthorized = true,
+): Promise<T> {
   const { body, headers, ...init } = options;
+  const token = getAccessToken();
 
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
@@ -34,10 +74,17 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     headers: {
       Accept: "application/json",
       ...(body !== undefined && { "Content-Type": "application/json" }),
+      ...(token && { Authorization: `Bearer ${token}` }),
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  // Access token missing/expired → refresh once, then retry the original request
+  if (res.status === 401 && retryOnUnauthorized && !NO_REFRESH_PATHS.includes(path)) {
+    const newToken = await refreshAccessToken();
+    if (newToken) return apiFetch<T>(path, options, false);
+  }
 
   // 204 No Content has no body; other bodies may not be JSON
   const data = res.status === 204 ? null : await res.json().catch(() => null);

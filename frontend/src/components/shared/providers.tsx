@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { type ReactNode, useState } from "react";
 
+import { AuthProvider } from "@/components/auth/auth-provider";
+
 export function Providers({ children }: { children: ReactNode }) {
   // useState ensures one QueryClient per browser session (not re-created on every render)
   const [queryClient] = useState(
@@ -21,7 +23,8 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      {/* AuthProvider sits inside QueryClientProvider: logout clears the query cache */}
+      <AuthProvider>{children}</AuthProvider>
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   );
