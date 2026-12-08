@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from app.models.user import User
 from app.schemas.user import UserCreate
+from app.services.organization_service import add_organization
 
 
 class EmailAlreadyRegisteredError(Exception):
@@ -17,6 +18,12 @@ async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
     return result.scalar_one_or_none()
 
 
+def _default_org_name(user: User) -> str:
+    """'Uzair Khan' -> "Uzair Khan's Workspace"; no name -> "uzair's Workspace" """
+    owner = user.full_name or user.email.split("@")[0]
+    return f"{owner}'s Workspace"
+
+
 async def create_user(db: AsyncSession, data: UserCreate) -> User:
     # Argon2 is deliberately slow (CPU work) → run it in a thread so the
     # async event loop stays free to handle other requests meanwhile
@@ -25,13 +32,16 @@ async def create_user(db: AsyncSession, data: UserCreate) -> User:
     user = User(email=data.email, hashed_password=hashed, full_name=data.full_name)
     db.add(user)
     try:
-        await db.commit()
+        await db.flush()  # INSERT now: get user.id and detect a duplicate email early
     except IntegrityError as exc:
-        # The unique index on email rejected it (also safe if two signups race)
         await db.rollback()
         raise EmailAlreadyRegisteredError(data.email) from exc
 
-    await db.refresh(user)  # load DB-generated values like created_at
+    # Every new user gets their own workspace, in the SAME transaction
+    await add_organization(db, owner_id=user.id, name=_default_org_name(user))
+
+    await db.commit()  # user + organization + membership saved together (or none of them)
+    await db.refresh(user)
     return user
 
 

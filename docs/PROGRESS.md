@@ -1,9 +1,9 @@
 # Progress Tracker — AI Support Copilot
 
-Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
+Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M14 · Google OAuth
-**Last updated:** 2026-12-08
+**Current module:** M16 · Tenant Scoping
+**Last updated:** 2026-12-09
 
 ---
 
@@ -29,13 +29,13 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done
 | M11 | Current User Dependency | ✅ | 2026-12-08 | app/api/deps.py: get_current_user (HTTPBearer → JWT → user lookup → is_active), CurrentUser type, GET /auth/me, Swagger Authorize button, 15 tests |
 | M12 | Frontend Auth Pages | ✅ | 2026-12-08 | /login + /signup in (auth) route group, react-hook-form + zod (rules match backend), 422/409/401/403 mapped to fields or form error, PasswordInput with show/hide toggle, refresh cookie set cross-origin |
 | M13 | Frontend Session Handling | ✅ | 2026-12-08 | In-memory access token, AuthProvider/useAuth, silent session restore via /auth/refresh, single-flight refresh + retry on 401, RequireAuth/GuestOnly guards (client-side, not middleware), safe ?next= redirect, /dashboard page with logout |
-| M14 | Google OAuth | 🟡 | | |
+| M14 | Google OAuth | ⏭️ | | Deferred — implement later. Backend already supports it (users.google_id, nullable hashed_password) |
 
 ## Phase 2 — Organizations & Multi-Tenancy
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M15 | Organization Model | ⬜ | | |
-| M16 | Tenant Scoping | ⬜ | | |
+| M15 | Organization Model | ✅ | 2026-12-09 | organizations + memberships (many-to-many, role owner/admin/member, UNIQUE(user,org), CASCADE), signup creates user+org+membership atomically, GET/POST /orgs, slug helper, 21 tests |
+| M16 | Tenant Scoping | 🟡 | | |
 | M17 | Team Invitations | ⬜ | | |
 | M18 | Dashboard Shell | ⬜ | | |
 
@@ -113,6 +113,8 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-09 | M15 | Multi-tenancy foundation; flush vs commit; composing service functions into one atomic transaction | E2E caught whitespace-only org name passing validation → StringConstraints(strip_whitespace=True) + regression test. Users created before M15 have no org (create one via POST /orgs) |
+| 2026-12-08 | M14 | Skipped for now — "Continue with Google" to be added later | — |
 | 2026-12-08 | M13 | Session handling end to end: reload keeps you logged in, logout ends the session | Route protection is client-side: refresh cookie is path-scoped to the backend, so Next.js middleware can't see it. Refresh must be single-flight or M10 reuse detection logs the user out |
 | 2026-12-08 | M12 | Auth pages, validation on both sides, server error mapping, reusable FormField + PasswordInput | Postgres container stopped → 'Connect call failed 5432'; refresh_tokens migration not applied → run `alembic upgrade head` after pulling/adding migrations |
 | 2026-12-08 | M11 | FastAPI dependencies as typed per-route middleware; 401 vs 403; distinct 'Token expired' message for frontend refresh | 'Not found' when testing /me: full path is /api/v1/auth/me; old tokens give 'User not found' after DB reset |
