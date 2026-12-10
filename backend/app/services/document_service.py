@@ -1,0 +1,188 @@
+import logging
+import uuid
+
+from botocore.exceptions import BotoCoreError, ClientError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.models.document import Document, DocumentSourceType, DocumentStatus
+from app.services.storage_service import document_key, storage
+
+logger = logging.getLogger(__name__)
+
+# extension → (type, the content type WE store; never trust the client's)
+ALLOWED_FILES: dict[str, tuple[DocumentSourceType, str]] = {
+    ".pdf": (DocumentSourceType.PDF, "application/pdf"),
+    ".docx": (
+        DocumentSourceType.DOCX,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ),
+    ".txt": (DocumentSourceType.TXT, "text/plain"),
+}
+
+
+# ---------- Errors (the route maps each to an HTTP status) ----------
+
+
+class DocumentError(Exception):
+    """Base class. str(error) is safe to show to the user."""
+
+
+class UnsupportedFileError(DocumentError):  # 415
+    pass
+
+
+class InvalidFileError(DocumentError):  # 400
+    pass
+
+
+class FileTooLargeError(DocumentError):  # 413
+    pass
+
+
+class StorageUnavailableError(DocumentError):  # 503
+    pass
+
+
+# ---------- Validation (pure functions: easy to test) ----------
+
+
+def _base_name(filename: str) -> str:
+    """'C:\\docs\\policy.pdf' -> 'policy.pdf' (browsers sometimes send full paths)."""
+    return filename.replace("\\", "/").rsplit("/", 1)[-1].strip()
+
+
+def _extension(filename: str) -> str:
+    name = _base_name(filename)
+    return name[name.rfind(".") :].lower() if "." in name else ""
+
+
+def _content_matches(source_type: DocumentSourceType, data: bytes) -> bool:
+    """Check the real bytes ("magic bytes"), not the name."""
+    if source_type is DocumentSourceType.PDF:
+        return data.startswith(b"%PDF-")
+    if source_type is DocumentSourceType.DOCX:
+        return data.startswith(b"PK\x03\x04")  # a DOCX is a ZIP archive
+    # Text: binary files contain NUL bytes, real text doesn't
+    return b"\x00" not in data[:8192]
+
+
+def validate_upload(filename: str, data: bytes) -> tuple[DocumentSourceType, str]:
+    """Return (source_type, content_type) or raise a DocumentError."""
+    if len(data) > settings.max_upload_bytes:
+        raise FileTooLargeError(f"Files can be at most {settings.max_upload_size_mb} MB")
+
+    extension = _extension(filename)
+    if extension not in ALLOWED_FILES:
+        raise UnsupportedFileError("Only PDF, DOCX and TXT files are supported")
+
+    if not data:
+        raise InvalidFileError("The file is empty")
+
+    source_type, content_type = ALLOWED_FILES[extension]
+    if not _content_matches(source_type, data):
+        raise InvalidFileError(f"This is not a valid {extension[1:].upper()} file")
+
+    return source_type, content_type
+
+
+def default_title(filename: str) -> str:
+    """'Return Policy.pdf' -> 'Return Policy'"""
+    name = _base_name(filename)
+    stem = name[: name.rfind(".")] if "." in name else name
+    return stem.strip() or "Untitled document"
+
+
+# ---------- Create ----------
+
+
+async def create_uploaded_document(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    uploaded_by_id: uuid.UUID,
+    filename: str,
+    data: bytes,
+    title: str | None = None,
+) -> Document:
+    source_type, content_type = validate_upload(filename, data)
+    original_name = _base_name(filename)[:255]
+
+    document = Document(
+        organization_id=organization_id,
+        uploaded_by_id=uploaded_by_id,
+        title=((title or "").strip() or default_title(original_name))[:500],
+        source_type=source_type,
+        status=DocumentStatus.PENDING,
+        filename=original_name,
+        content_type=content_type,
+        size_bytes=len(data),
+    )
+    db.add(document)
+    await db.flush()  # INSERT now → document.id exists for the storage key
+
+    document.storage_key = document_key(organization_id, document.id, original_name)
+
+    # 1) Store the bytes. If that fails, roll back: no row without its file.
+    try:
+        await storage.upload(document.storage_key, data, content_type)
+    except (BotoCoreError, ClientError) as exc:
+        await db.rollback()
+        raise StorageUnavailableError(
+            "File storage is unavailable, please try again later"
+        ) from exc
+
+    # 2) Make the row permanent. If THAT fails, remove the file we just stored.
+    try:
+        await db.commit()
+    except Exception:
+        await storage.delete(document.storage_key)
+        raise
+
+    await db.refresh(document)
+    return document
+
+
+# ---------- Read ----------
+
+
+async def list_documents(
+    db: AsyncSession, organization_id: uuid.UUID, limit: int = 50, offset: int = 0
+) -> list[Document]:
+    result = await db.execute(
+        select(Document)
+        .where(Document.organization_id == organization_id)
+        .order_by(Document.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(result.scalars().all())
+
+
+async def get_document(
+    db: AsyncSession, organization_id: uuid.UUID, document_id: uuid.UUID
+) -> Document | None:
+    # ALWAYS filter by organization: another tenant's document must look like it doesn't exist
+    result = await db.execute(
+        select(Document).where(
+            Document.id == document_id, Document.organization_id == organization_id
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+# ---------- Delete ----------
+
+
+async def delete_document(db: AsyncSession, document: Document) -> None:
+    storage_key = document.storage_key
+
+    # Row first: worst case is an orphan file, never a document pointing to nothing
+    await db.delete(document)
+    await db.commit()
+
+    if storage_key:
+        try:
+            await storage.delete(storage_key)
+        except (BotoCoreError, ClientError):
+            logger.warning("Could not delete stored file %s (left orphaned)", storage_key)

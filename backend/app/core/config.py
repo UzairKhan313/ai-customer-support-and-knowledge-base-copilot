@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     s3_secret_key: str  # required
     s3_bucket: str = "documents"
     s3_region: str = "us-east-1"
+    # Uploads
+    max_upload_size_mb: int = 10
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_size_mb * 1024 * 1024
 
     @property
     def cors_origins(self) -> list[str]:
