@@ -42,3 +42,25 @@ async def list_user_organizations(
         .order_by(Organization.created_at)
     )
     return [(organization, role) for organization, role in result.all()]
+
+
+async def get_membership(
+    db: AsyncSession, user_id: uuid.UUID, organization_id: uuid.UUID
+) -> tuple[Organization, MemberRole] | None:
+    """The organization + the user's role in it, or None if the user isn't a member."""
+    result = await db.execute(
+        select(Organization, Membership.role)
+        .join(Membership, Membership.organization_id == Organization.id)
+        .where(Membership.user_id == user_id, Organization.id == organization_id)
+    )
+    row = result.one_or_none()
+    return (row[0], row[1]) if row else None
+
+
+async def rename_organization(
+    db: AsyncSession, organization: Organization, name: str
+) -> Organization:
+    organization.name = name
+    await db.commit()
+    await db.refresh(organization)
+    return organization

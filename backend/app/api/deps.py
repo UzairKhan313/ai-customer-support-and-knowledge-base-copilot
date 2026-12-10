@@ -1,13 +1,17 @@
 import uuid
+from dataclasses import dataclass
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.database import DbSession
 from app.core.security import decode_access_token
+from app.models.membership import MemberRole
+from app.models.organization import Organization
 from app.models.user import User
+from app.services import organization_service
 
 # Reads the "Authorization: Bearer <token>" header.
 # auto_error=False → we raise our own 401 with a clear message.
@@ -54,3 +58,62 @@ async def get_current_user(
 
 # Use in any route: `async def my_route(current_user: CurrentUser): ...`
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+# ---------- Tenant scoping ----------
+
+# Higher number = more permissions
+ROLE_RANK: dict[MemberRole, int] = {
+    MemberRole.MEMBER: 1,
+    MemberRole.ADMIN: 2,
+    MemberRole.OWNER: 3,
+}
+
+
+def has_role_at_least(role: MemberRole, minimum: MemberRole) -> bool:
+    return ROLE_RANK[role] >= ROLE_RANK[minimum]
+
+
+@dataclass(frozen=True)
+class OrgContext:
+    """The organization this request is for + the current user's role in it."""
+
+    organization: Organization
+    role: MemberRole
+
+
+async def get_current_org(
+    current_user: CurrentUser,
+    db: DbSession,
+    organization_id: Annotated[uuid.UUID, Header(alias="X-Organization-Id")],
+) -> OrgContext:
+    membership = await organization_service.get_membership(db, current_user.id, organization_id)
+    if membership is None:
+        # Same answer for "org doesn't exist" and "not your org" → nothing to learn by guessing IDs
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You don't have access to this organization",
+        )
+    organization, role = membership
+    return OrgContext(organization=organization, role=role)
+
+
+CurrentOrg = Annotated[OrgContext, Depends(get_current_org)]
+
+
+def require_role(minimum: MemberRole):
+    """Dependency factory: `Depends(require_role(MemberRole.ADMIN))`."""
+
+    async def checker(org: CurrentOrg) -> OrgContext:
+        if not has_role_at_least(org.role, minimum):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"This action requires the {minimum} role or higher",
+            )
+        return org
+
+    return checker
+
+
+AdminOrg = Annotated[OrgContext, Depends(require_role(MemberRole.ADMIN))]
+OwnerOrg = Annotated[OrgContext, Depends(require_role(MemberRole.OWNER))]

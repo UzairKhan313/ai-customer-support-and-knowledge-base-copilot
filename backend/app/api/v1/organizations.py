@@ -1,9 +1,9 @@
 from fastapi import APIRouter, status
 
-from app.api.deps import CurrentUser
+from app.api.deps import AdminOrg, CurrentOrg, CurrentUser
 from app.core.database import DbSession
 from app.models.membership import MemberRole
-from app.schemas.organization import OrganizationCreate, OrganizationWithRole
+from app.schemas.organization import OrganizationCreate, OrganizationUpdate, OrganizationWithRole
 from app.services import organization_service
 
 router = APIRouter(tags=["organizations"])
@@ -29,4 +29,24 @@ async def create_organization(
     org = await organization_service.create_organization(db, current_user.id, data.name)
     return OrganizationWithRole(
         id=org.id, name=org.name, slug=org.slug, created_at=org.created_at, role=MemberRole.OWNER
+    )
+
+
+@router.get("/current", response_model=OrganizationWithRole)
+async def get_current_organization(org: CurrentOrg) -> OrganizationWithRole:
+    """The organization named in X-Organization-Id (any member)."""
+    o = org.organization
+    return OrganizationWithRole(
+        id=o.id, name=o.name, slug=o.slug, created_at=o.created_at, role=org.role
+    )
+
+
+@router.patch("/current", response_model=OrganizationWithRole)
+async def rename_current_organization(
+    data: OrganizationUpdate, org: AdminOrg, db: DbSession
+) -> OrganizationWithRole:
+    """Rename the organization (admin or owner only)."""
+    o = await organization_service.rename_organization(db, org.organization, data.name)
+    return OrganizationWithRole(
+        id=o.id, name=o.name, slug=o.slug, created_at=o.created_at, role=org.role
     )
