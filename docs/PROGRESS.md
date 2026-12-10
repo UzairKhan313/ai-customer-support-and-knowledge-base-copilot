@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M17 · Team Invitations
+**Current module:** M18 · Dashboard Shell
 **Last updated:** 2026-12-11
 
 ---
@@ -36,8 +36,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 |---|---|---|---|---|
 | M15 | Organization Model | ✅ | 2026-12-09 | organizations + memberships (many-to-many, role owner/admin/member, UNIQUE(user,org), CASCADE), signup creates user+org+membership atomically, GET/POST /orgs, slug helper, 21 tests |
 | M16 | Tenant Scoping | ✅ | 2026-12-11 | X-Organization-Id header → get_current_org (membership check, same 403 for unknown/foreign org), require_role factory + CurrentOrg/AdminOrg/OwnerOrg, GET/PATCH /orgs/current, test DB copilot_test + conftest fixtures, 27 tests incl. cross-tenant |
-| M17 | Team Invitations | 🟡 | | |
-| M18 | Dashboard Shell | ⬜ | | |
+| M17 | Team Invitations | ✅ | 2026-12-11 | invitations table (hashed single-use token, 7-day expiry, bound to email), members list/role change/remove (owner protected, no self-change), invite create/list/revoke (admin+), POST /invitations/{token}/accept, 35 tests |
+| M18 | Dashboard Shell | 🟡 | | |
 
 ## Phase 3 — Knowledge Base Ingestion
 | Module | Name | Status | Completed on | Notes |
@@ -113,6 +113,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-11 | M17 | Domain error hierarchy mapped to HTTP in routes; every tenant query filtered by organization_id; SET NULL vs CASCADE | No emails in v1: invite_url is copied manually; frontend /invite/[token] page comes in M18 |
 | 2026-12-11 | M16 | Tenant isolation enforced by one dependency; first DB-backed tests (separate DB, truncate per test, dependency_overrides) | Postgres collation mismatch (image glibc changed) → REFRESH COLLATION VERSION + REINDEX; create test DB with `docker exec copilot-postgres createdb -U copilot copilot_test` |
 | 2026-12-09 | M15 | Multi-tenancy foundation; flush vs commit; composing service functions into one atomic transaction | E2E caught whitespace-only org name passing validation → StringConstraints(strip_whitespace=True) + regression test. Users created before M15 have no org (create one via POST /orgs) |
 | 2026-12-08 | M14 | Skipped for now — "Continue with Google" to be added later | — |
