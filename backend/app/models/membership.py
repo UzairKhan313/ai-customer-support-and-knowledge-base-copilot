@@ -14,6 +14,16 @@ class MemberRole(StrEnum):
     MEMBER = "member"  # manage documents, view analytics
 
 
+def role_type() -> Enum:
+    """MemberRole stored as VARCHAR(20) with the lowercase value ("owner"), not a Postgres ENUM."""
+    return Enum(
+        MemberRole,
+        native_enum=False,
+        length=20,
+        values_callable=lambda enum: [member.value for member in enum],
+    )
+
+
 class Membership(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "memberships"
     __table_args__ = (
@@ -27,13 +37,4 @@ class Membership(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
-    role: Mapped[MemberRole] = mapped_column(
-        Enum(
-            MemberRole,
-            native_enum=False,  # store as VARCHAR, not a Postgres ENUM type (easier to change)
-            length=20,
-            values_callable=lambda enum: [
-                member.value for member in enum
-            ],  # store "owner", not "OWNER"
-        )
-    )
+    role: Mapped[MemberRole] = mapped_column(role_type())

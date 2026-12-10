@@ -29,6 +29,8 @@ class Settings(BaseSettings):
 
     # Cookies: must be True in production (HTTPS only); False for local http://localhost
     cookie_secure: bool = False
+    frontend_url: str = "http://localhost:3000"
+    invitation_expire_days: int = 7
 
     @property
     def cors_origins(self) -> list[str]:
