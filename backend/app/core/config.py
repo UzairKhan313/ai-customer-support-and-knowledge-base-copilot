@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     frontend_url: str = "http://localhost:3000"
     invitation_expire_days: int = 7
+    # S3-compatible object storage (RustFS locally; Cloudflare R2 / Supabase Storage in production)
+    s3_endpoint: str = "http://localhost:9000"
+    s3_access_key: str  # required: no default, must come from .env
+    s3_secret_key: str  # required
+    s3_bucket: str = "documents"
+    s3_region: str = "us-east-1"
 
     @property
     def cors_origins(self) -> list[str]:

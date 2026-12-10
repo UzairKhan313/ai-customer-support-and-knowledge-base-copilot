@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -6,6 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine
+from app.services.storage_service import storage
+
+logger = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
@@ -32,7 +36,16 @@ def create_app() -> FastAPI:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: nothing yet (later: warm up embedding model, etc.)
+    # Startup: make sure the documents bucket exists
+    try:
+        await storage.ensure_bucket()
+    except Exception:
+        # Don't crash the whole API: auth, orgs etc. still work without storage
+        logger.warning(
+            "Object storage not reachable at %s. Uploads will fail until it's running "
+            "(docker compose up -d storage).",
+            settings.s3_endpoint,
+        )
     yield
     # Shutdown: close all pooled DB connections cleanly
     await engine.dispose()
