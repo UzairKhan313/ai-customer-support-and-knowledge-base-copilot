@@ -1,48 +1,61 @@
 "use client";
 
-import { LogOutIcon } from "lucide-react";
-import { toast } from "sonner";
+import { BotIcon, UploadIcon, UsersIcon } from "lucide-react";
+import Link from "next/link";
 
 import { useAuth } from "@/components/auth/auth-provider";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { useCurrentOrg } from "@/components/org/org-provider";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ROLE_LABELS } from "@/lib/roles";
+
+const GETTING_STARTED = [
+  {
+    href: "/knowledge-base",
+    title: "Upload your knowledge",
+    description: "Add PDFs, Word documents and website pages.",
+    icon: UploadIcon,
+  },
+  {
+    href: "/assistants",
+    title: "Create an assistant",
+    description: "Customize its name, tone and welcome message.",
+    icon: BotIcon,
+  },
+  {
+    href: "/settings/team",
+    title: "Invite your team",
+    description: "Give teammates access to this workspace.",
+    icon: UsersIcon,
+  },
+];
 
 export default function DashboardPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const { currentOrg } = useCurrentOrg();
   if (!user) return null; // RequireAuth guarantees a user; this satisfies TypeScript
 
-  async function handleLogout() {
-    await logout(); // RequireAuth then redirects to /login
-    toast.success("You have been logged out");
-  }
-
   return (
-    <div className="grid gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Welcome, {user.full_name ?? user.email}
-        </h1>
-        <Button variant="outline" onPress={handleLogout}>
-          <LogOutIcon />
-          Log out
-        </Button>
-      </div>
+    <>
+      <PageHeader
+        title={`Welcome, ${user.full_name ?? user.email}`}
+        description={`You're in ${currentOrg.name} as ${ROLE_LABELS[currentOrg.role].toLowerCase()}.`}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your account</CardTitle>
-          <CardDescription>Signed in with a secure session</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-1 text-sm">
-          <p>
-            <span className="text-muted-foreground">Email:</span> {user.email}
-          </p>
-          <p>
-            <span className="text-muted-foreground">Member since:</span>{" "}
-            {new Date(user.created_at).toLocaleDateString()}
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+      <h2 className="mb-3 text-sm font-medium text-muted-foreground">Get started</h2>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {GETTING_STARTED.map(({ href, title, description, icon: Icon }) => (
+          <Link key={href} href={href} className="group rounded-xl">
+            <Card className="h-full transition-shadow group-hover:ring-foreground/25">
+              <CardHeader>
+                <Icon className="mb-2 size-5 text-muted-foreground" />
+                <CardTitle>{title}</CardTitle>
+                <CardDescription>{description}</CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </>
   );
 }

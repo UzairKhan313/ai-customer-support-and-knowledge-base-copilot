@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
 
 import { RequireAuth } from "@/components/auth/require-auth";
+import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { OrgProvider } from "@/components/org/org-provider";
 
-// Every page inside (dashboard) requires login. M18 adds the sidebar here.
+// Every page in (dashboard): logged in → workspace selected → sidebar layout
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <RequireAuth>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
+      <OrgProvider>
+        <DashboardShell>{children}</DashboardShell>
+      </OrgProvider>
     </RequireAuth>
   );
 }

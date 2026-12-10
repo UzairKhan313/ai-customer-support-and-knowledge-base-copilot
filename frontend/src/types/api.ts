@@ -18,3 +18,33 @@ export type TokenResponse = {
   token_type: "bearer";
   expires_in: number;
 };
+
+export type MemberRole = "owner" | "admin" | "member";
+export type AssignableRole = Exclude<MemberRole, "owner">;
+
+/** An organization (workspace) + the current user's role in it. */
+export type Organization = {
+  id: string;
+  name: string;
+  slug: string;
+  created_at: string;
+  role: MemberRole;
+};
+
+export type Member = {
+  user_id: string;
+  email: string;
+  full_name: string | null;
+  role: MemberRole;
+  joined_at: string;
+};
+
+export type Invitation = {
+  id: string;
+  email: string;
+  role: MemberRole;
+  expires_at: string;
+  created_at: string;
+};
+
+export type InvitationCreated = Invitation & { invite_url: string };

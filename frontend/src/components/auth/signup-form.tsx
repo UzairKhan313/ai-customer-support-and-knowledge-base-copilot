@@ -45,7 +45,11 @@ export function SignupForm() {
         full_name: values.fullName || undefined, // don't send an empty name
       });
       toast.success("Account created! Please log in.");
-      router.push(`/login?email=${encodeURIComponent(user.email)}`);
+      // Keep ?next= (e.g. coming from an invite link) so login returns there
+      const params = new URLSearchParams({ email: user.email });
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next) params.set("next", next);
+      router.push(`/login?${params}`);
     } catch (error) {
       if (applyServerValidationErrors(error, setError, { full_name: "fullName" })) return;
       if (error instanceof ApiError && error.status === 409) {

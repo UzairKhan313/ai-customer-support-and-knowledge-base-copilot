@@ -40,6 +40,11 @@ let refreshPromise: Promise<string | null> | null = null;
  * refresh token twice, which the backend treats as token theft (reuse detection, M10)
  * and would log the user out everywhere.
  */
+/** Scopes a request to one organization (the backend checks membership, M16). */
+export function orgHeaders(orgId: string): Record<string, string> {
+  return { "X-Organization-Id": orgId };
+}
+
 export function refreshAccessToken(): Promise<string | null> {
   refreshPromise ??= (async () => {
     try {

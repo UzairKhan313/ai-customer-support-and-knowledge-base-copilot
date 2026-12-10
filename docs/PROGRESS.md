@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M18 · Dashboard Shell
+**Current module:** M18 · Dashboard Shell (testing)
 **Last updated:** 2026-12-11
 
 ---
