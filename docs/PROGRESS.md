@@ -2,8 +2,8 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M24 · Website URL Ingestion
-**Last updated:** 2026-12-11
+**Current module:** M25 · Text Chunking
+**Last updated:** 2026-12-12
 
 ---
 
@@ -49,8 +49,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M21 | Background Worker Setup | ✅ | 2026-12-11 | ARQ on Redis: app/core/queue.py (pool in API lifespan, enqueue, job status), WorkerSettings + ping_task, dev-only /jobs/ping & /jobs/{id}, app logging in worker, 55 tests. Run: `uv run python -m arq app.workers.main.WorkerSettings --watch app` |
 | M22 | PDF Text Extraction | ✅ | 2026-12-11 | pypdf (pure Python), parsers package: ParsedPage/ParseError, cleaning (whitespace, hyphenation, unwrap lines, header/footer removal on first/last line), parse_pdf with page numbers + clear errors, in-memory PDF factory for tests, 66 tests |
 | M23 | DOCX & TXT Extraction | ✅ | 2026-12-11 | DOCX parsed with zipfile + defusedxml (no lxml): sections split at headings, tables as rows, zip-bomb + XML-bomb protection; TXT with UTF-8 → cp1252 → latin-1; ParsedPage.heading; parse_document dispatcher, 77 tests |
-| M24 | Website URL Ingestion | 🟡 | | |
-| M25 | Text Chunking | ⬜ | | |
+| M24 | Website URL Ingestion | ✅ | 2026-12-12 | POST /documents/url (pending doc, instant SSRF check), url_safety (scheme/credentials/local names, DNS → all IPs must be global, IPv4-mapped IPv6), web_parser (httpx streaming, manual redirects re-checked each hop, 5 MB/timeout/content-type limits, BeautifulSoup main-content extraction split at h1-h3), 105 tests |
+| M25 | Text Chunking | 🟡 | | |
 | M26 | Duplicate Detection | ⬜ | | |
 | M27 | Embedding Service | ⬜ | | |
 | M28 | Chunk Storage & Indexes | ⬜ | | |
@@ -115,6 +115,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-12 | M24 | SSRF and defense in depth (API + fetch time); web pages are mostly noise → main-content extraction; MockTransport for network tests | trafilatura skipped (lxml/regex/charset_normalizer compiled) → httpx + beautifulsoup4. Known limit: DNS rebinding (needs egress proxy in prod). test_web_parser.py was missing → added |
 | 2026-12-11 | M23 | A .docx is a ZIP of XML; uploaded files are hostile input; headings kept as context for chunks | python-docx skipped (lxml is compiled → Smart App Control risk) |
 | 2026-12-11 | M22 | PDFs are drawing instructions → extracted text needs cleaning; conservative rules; page numbers kept for citations | pypdf chosen over PyMuPDF (compiled, AGPL). Header remover first checked 2 edge lines and deleted real content → limited to 1 |
 | 2026-12-11 | M21 | Producer/queue/consumer; worker is a separate process; pass IDs not objects; idempotent jobs; 202 Accepted | Now 3 terminals: API, worker, frontend |

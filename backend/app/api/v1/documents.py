@@ -7,12 +7,13 @@ from app.api.deps import CurrentOrg, CurrentUser
 from app.core.config import settings
 from app.core.database import DbSession
 from app.models.document import Document
-from app.schemas.document import DocumentRead
+from app.schemas.document import DocumentRead, DocumentUrlCreate
 from app.services import document_service
 from app.services.document_service import (
     DocumentError,
     FileTooLargeError,
     InvalidFileError,
+    InvalidUrlError,
     StorageUnavailableError,
     UnsupportedFileError,
 )
@@ -22,6 +23,7 @@ router = APIRouter(tags=["documents"])
 _STATUS_BY_ERROR: dict[type[DocumentError], int] = {
     UnsupportedFileError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     InvalidFileError: status.HTTP_400_BAD_REQUEST,
+    InvalidUrlError: status.HTTP_400_BAD_REQUEST,
     FileTooLargeError: status.HTTP_413_CONTENT_TOO_LARGE,
     StorageUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
@@ -47,6 +49,18 @@ async def upload_document(
     try:
         return await document_service.create_uploaded_document(
             db, org.organization.id, current_user.id, file.filename or "upload", data, title
+        )
+    except DocumentError as error:
+        raise HTTPException(status_code=_STATUS_BY_ERROR[type(error)], detail=str(error)) from None
+
+
+@router.post("/url", response_model=DocumentRead, status_code=status.HTTP_201_CREATED)
+async def add_url_document(
+    data: DocumentUrlCreate, org: CurrentOrg, current_user: CurrentUser, db: DbSession
+) -> Document:
+    try:
+        return await document_service.create_url_document(
+            db, org.organization.id, current_user.id, data.url, data.title
         )
     except DocumentError as error:
         raise HTTPException(status_code=_STATUS_BY_ERROR[type(error)], detail=str(error)) from None

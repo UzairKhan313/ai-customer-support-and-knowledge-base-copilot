@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.document import DocumentSourceType, DocumentStatus
 
@@ -22,3 +22,8 @@ class DocumentRead(BaseModel):
     uploaded_by_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
+
+
+class DocumentUrlCreate(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+    title: str | None = Field(default=None, max_length=500)

@@ -11,10 +11,12 @@ dependencies = [
     "alembic>=1.20.1",
     "arq>=0.28.0",
     "asyncpg>=0.32.0",
+    "beautifulsoup4>=4.15.0",
     "boto3>=1.44.23",
     "defusedxml>=0.7.1",
     "email-validator>=2.4.0",
     "fastapi>=0.165.2",
+    "httpx>=0.29.0",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
@@ -32,7 +34,6 @@ python-preference = "only-system"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

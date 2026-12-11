@@ -1,5 +1,6 @@
 import logging
 import uuid
+from urllib.parse import urlsplit
 
 from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import select
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.document import Document, DocumentSourceType, DocumentStatus
 from app.services.storage_service import document_key, storage
+from app.services.url_safety import UnsafeUrlError, ensure_public_url
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +44,10 @@ class FileTooLargeError(DocumentError):  # 413
 
 
 class StorageUnavailableError(DocumentError):  # 503
+    pass
+
+
+class InvalidUrlError(DocumentError):  # 400
     pass
 
 
@@ -95,6 +101,39 @@ def default_title(filename: str) -> str:
 
 
 # ---------- Create ----------
+
+
+def default_url_title(url: str) -> str:
+    """'https://techstore.com/help/faq/' -> 'techstore.com/help/faq'"""
+    parts = urlsplit(url)
+    return f"{parts.hostname}{parts.path.rstrip('/')}"[:500]
+
+
+async def create_url_document(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    uploaded_by_id: uuid.UUID,
+    url: str,
+    title: str | None = None,
+) -> Document:
+    """Save a web page as a pending document. Fetching happens in the worker (M29)."""
+    try:
+        safe_url = await ensure_public_url(url)  # instant feedback for bad/private URLs
+    except UnsafeUrlError as error:
+        raise InvalidUrlError(str(error)) from error
+
+    document = Document(
+        organization_id=organization_id,
+        uploaded_by_id=uploaded_by_id,
+        title=((title or "").strip() or default_url_title(safe_url))[:500],
+        source_type=DocumentSourceType.URL,
+        status=DocumentStatus.PENDING,
+        source_url=safe_url,
+    )
+    db.add(document)
+    await db.commit()
+    await db.refresh(document)
+    return document
 
 
 async def create_uploaded_document(
