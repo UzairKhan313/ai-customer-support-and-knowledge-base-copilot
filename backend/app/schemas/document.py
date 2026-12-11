@@ -19,6 +19,7 @@ class DocumentRead(BaseModel):
     size_bytes: int | None
     chunk_count: int
     error: str | None
+    duplicate_of_id: uuid.UUID | None
     uploaded_by_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime

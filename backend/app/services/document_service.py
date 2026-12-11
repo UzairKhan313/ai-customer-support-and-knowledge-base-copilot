@@ -210,6 +210,48 @@ async def get_document(
     return result.scalar_one_or_none()
 
 
+# ---------- Duplicate detection (used by the worker, M29) ----------
+
+_INACTIVE_STATUSES = (DocumentStatus.FAILED, DocumentStatus.DUPLICATE)
+
+
+async def find_original_document(
+    db: AsyncSession, organization_id: uuid.UUID, content_hash: str, exclude_id: uuid.UUID
+) -> Document | None:
+    """An ACTIVE document in the same organization with exactly this content, if any."""
+    result = await db.execute(
+        select(Document)
+        .where(
+            Document.organization_id == organization_id,
+            Document.content_hash == content_hash,
+            Document.id != exclude_id,
+            Document.status.not_in(_INACTIVE_STATUSES),
+        )
+        .order_by(Document.created_at)
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+async def apply_content_hash(
+    db: AsyncSession, document: Document, content_hash: str
+) -> Document | None:
+    """
+    Store the document's content hash. If the organization already has an active document
+    with the same content, mark this one DUPLICATE and return the original.
+
+    Flushes but doesn't commit. If another worker registered the same hash at the same moment,
+    the flush raises IntegrityError (unique index) → the job is retried and then sees the original.
+    """
+    original = await find_original_document(db, document.organization_id, content_hash, document.id)
+    document.content_hash = content_hash
+    if original is not None:
+        document.status = DocumentStatus.DUPLICATE
+        document.duplicate_of_id = original.id
+    await db.flush()
+    return original
+
+
 # ---------- Delete ----------
 
 

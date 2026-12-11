@@ -89,3 +89,21 @@ def add_member(test_database: None) -> Callable[[str, str, MemberRole], None]:
         asyncio.run(_run())
 
     return _add
+
+
+@pytest.fixture
+def run_in_db(client: TestClient):
+    """
+    Run `async def work(session)` against the (freshly wiped) test database:
+        result = run_in_db(work)
+    Depends on `client`, so the database is empty and the app's tables exist.
+    """
+
+    def _run(work):
+        async def _with_session():
+            async with TestSession() as session:
+                return await work(session)
+
+        return asyncio.run(_with_session())
+
+    return _run

@@ -1,7 +1,7 @@
 import uuid
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Enum, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -20,6 +20,7 @@ class DocumentStatus(StrEnum):
     PROCESSING = "processing"  # being parsed/chunked/embedded (M29)
     READY = "ready"  # searchable
     FAILED = "failed"  # see `error`
+    DUPLICATE = "duplicate"  # same content as another document in this org (M26)
 
 
 def _str_enum(enum_class: type[StrEnum]) -> Enum:
@@ -34,6 +35,19 @@ def _str_enum(enum_class: type[StrEnum]) -> Enum:
 
 class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "documents"
+    __table_args__ = (
+        # At most ONE active document per content per organization (the DB guarantees it,
+        # even if two workers process identical uploads at the same moment)
+        Index(
+            "uq_documents_org_content_hash_active",
+            "organization_id",
+            "content_hash",
+            unique=True,
+            postgresql_where=text(
+                "content_hash IS NOT NULL AND status NOT IN ('failed', 'duplicate')"
+            ),
+        ),
+    )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -59,6 +73,10 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     # Filled in later modules
     content_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # M26 duplicates
+    # Set when status=duplicate: the document this one duplicates (NULL if that one is deleted)
+    duplicate_of_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL")
+    )
     error: Mapped[str | None] = mapped_column(Text)  # why processing failed (M29)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
