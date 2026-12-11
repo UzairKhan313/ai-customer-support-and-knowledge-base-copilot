@@ -34,31 +34,26 @@ docker compose up -d
 | Storage API (S3) | http://localhost:9000 |
 | Storage console | http://localhost:9001 |
 
-### 2. Run the backend
+### 2. Run the backend (Linux / WSL)
+The backend runs in Ubuntu (WSL) because the AI libraries need Linux on Windows.
 ```bash
 cd backend
+export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/copilot-backend"   # optional: venv outside the repo
 uv sync
-uv run python -m alembic upgrade head    # apply database migrations
-uv run python -m uvicorn app.main:app --reload --port 8000
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000
 ```
-API docs: http://localhost:8000/docs
-
-Lint & format:
+Background worker (separate terminal):
 ```bash
-uv run python -m ruff check .
-uv run python -m ruff format .
+uv run arq app.workers.main.WorkerSettings --watch app
 ```
-
-Database migrations:
+Tests and lint:
 ```bash
-uv run python -m alembic upgrade head        # apply all migrations
-uv run python -m alembic revision --autogenerate -m "describe change"   # create a new one
+uv run pytest
+uv run ruff check . && uv run ruff format .
 ```
 
-Tests:
-```bash
-uv run python -m pytest
-```
+
 
 ### 3. Run the frontend
 ```bash
@@ -74,3 +69,5 @@ Background worker (separate terminal):
 ```bash
 uv run python -m arq app.workers.main.WorkerSettings --watch app
 ```
+
+

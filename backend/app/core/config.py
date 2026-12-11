@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
     # Uploads
     max_upload_size_mb: int = 10
+
+    # Embeddings (local model)
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_cache_dir: str = str(ROOT_DIR / "backend" / "models_cache")  # gitignored
+    embedding_batch_size: int = 32
+    # BGE's recommended instruction for short search queries (compare with/without in M56)
+    embedding_query_instruction: str = "Represent this sentence for searching relevant passages: "
+
     # Redis (job queue)
     redis_url: str = "redis://localhost:6379/0"
 

@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M26 · Duplicate Detection
+**Current module:** M27 · Embedding Service
 **Last updated:** 2026-12-12
 
 ---
@@ -51,8 +51,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M23 | DOCX & TXT Extraction | ✅ | 2026-12-11 | DOCX parsed with zipfile + defusedxml (no lxml): sections split at headings, tables as rows, zip-bomb + XML-bomb protection; TXT with UTF-8 → cp1252 → latin-1; ParsedPage.heading; parse_document dispatcher, 77 tests |
 | M24 | Website URL Ingestion | ✅ | 2026-12-12 | POST /documents/url (pending doc, instant SSRF check), url_safety (scheme/credentials/local names, DNS → all IPs must be global, IPv4-mapped IPv6), web_parser (httpx streaming, manual redirects re-checked each hop, 5 MB/timeout/content-type limits, BeautifulSoup main-content extraction split at h1-h3), 105 tests |
 | M25 | Text Chunking | ✅ | 2026-12-12 | Own recursive character splitter (paragraph → line → sentence → clause → word → hard cut) + greedy merge with whole-piece overlap; 1000 chars / 150 overlap; chunk_pages keeps page_number, heading, global chunk_index, never crosses pages; 115 tests |
-| M26 | Duplicate Detection | 🟡 | | |
-| M27 | Embedding Service | ⬜ | | |
+| M26 | Duplicate Detection | ✅ | 2026-12-12 | SHA-256 of NFKC-normalized extracted text (not file bytes), status `duplicate` + self-FK duplicate_of_id (SET NULL), partial unique index (org, content_hash) for active docs, find_original_document/apply_content_hash for the worker, run_in_db test fixture, 123 tests |
+| M27 | Embedding Service | 🟡 | | |
 | M28 | Chunk Storage & Indexes | ⬜ | | |
 | M29 | Ingestion Pipeline | ⬜ | | |
 | M30 | Knowledge Base UI | ⬜ | | |
@@ -115,6 +115,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-12 | M26 | Duplicates crowd top-k results; dedup per tenant; partial unique index = DB guarantee for active docs only; race → IntegrityError → job retry | Step 3 (service functions) was skipped at first → added after 3 test failures |
 | 2026-12-12 | M25 | Why chunk (512-token model limit, vague whole-doc vectors, LLM context); size = precision vs context trade-off (measure in M56); overlap for boundary answers | langchain-text-splitters skipped (33 deps, 7 compiled) → own ~80-line splitter. Chars÷4 ≈ tokens instead of a compiled tokenizer |
 | 2026-12-12 | M24 | SSRF and defense in depth (API + fetch time); web pages are mostly noise → main-content extraction; MockTransport for network tests | trafilatura skipped (lxml/regex/charset_normalizer compiled) → httpx + beautifulsoup4. Known limit: DNS rebinding (needs egress proxy in prod). test_web_parser.py was missing → added |
 | 2026-12-11 | M23 | A .docx is a ZIP of XML; uploaded files are hostile input; headings kept as context for chunks | python-docx skipped (lxml is compiled → Smart App Control risk) |

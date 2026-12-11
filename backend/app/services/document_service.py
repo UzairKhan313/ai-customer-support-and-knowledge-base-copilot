@@ -185,31 +185,6 @@ async def create_uploaded_document(
 # ---------- Read ----------
 
 
-async def list_documents(
-    db: AsyncSession, organization_id: uuid.UUID, limit: int = 50, offset: int = 0
-) -> list[Document]:
-    result = await db.execute(
-        select(Document)
-        .where(Document.organization_id == organization_id)
-        .order_by(Document.created_at.desc())
-        .limit(limit)
-        .offset(offset)
-    )
-    return list(result.scalars().all())
-
-
-async def get_document(
-    db: AsyncSession, organization_id: uuid.UUID, document_id: uuid.UUID
-) -> Document | None:
-    # ALWAYS filter by organization: another tenant's document must look like it doesn't exist
-    result = await db.execute(
-        select(Document).where(
-            Document.id == document_id, Document.organization_id == organization_id
-        )
-    )
-    return result.scalar_one_or_none()
-
-
 # ---------- Duplicate detection (used by the worker, M29) ----------
 
 _INACTIVE_STATUSES = (DocumentStatus.FAILED, DocumentStatus.DUPLICATE)
@@ -250,6 +225,31 @@ async def apply_content_hash(
         document.duplicate_of_id = original.id
     await db.flush()
     return original
+
+
+async def list_documents(
+    db: AsyncSession, organization_id: uuid.UUID, limit: int = 50, offset: int = 0
+) -> list[Document]:
+    result = await db.execute(
+        select(Document)
+        .where(Document.organization_id == organization_id)
+        .order_by(Document.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(result.scalars().all())
+
+
+async def get_document(
+    db: AsyncSession, organization_id: uuid.UUID, document_id: uuid.UUID
+) -> Document | None:
+    # ALWAYS filter by organization: another tenant's document must look like it doesn't exist
+    result = await db.execute(
+        select(Document).where(
+            Document.id == document_id, Document.organization_id == organization_id
+        )
+    )
+    return result.scalar_one_or_none()
 
 
 # ---------- Delete ----------
