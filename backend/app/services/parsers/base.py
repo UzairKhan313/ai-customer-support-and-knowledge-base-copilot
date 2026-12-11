@@ -7,6 +7,7 @@ class ParsedPage:
 
     page_number: int  # 1-based, as shown to users in citations
     text: str
+    heading: str | None = None
 
 
 class ParseError(Exception):
