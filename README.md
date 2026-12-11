@@ -68,3 +68,9 @@ npm install
 npm run dev
 ```
 App: http://localhost:3000
+
+
+Background worker (separate terminal):
+```bash
+uv run python -m arq app.workers.main.WorkerSettings --watch app
+```

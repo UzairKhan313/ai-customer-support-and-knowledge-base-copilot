@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, documents, health, organizations, team
+from app.api.v1 import auth, documents, health, jobs, organizations, team
+from app.core.config import settings
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -9,3 +10,7 @@ api_router.include_router(organizations.router, prefix="/orgs")
 api_router.include_router(team.router, prefix="/orgs/current")
 api_router.include_router(team.accept_router, prefix="/invitations")
 api_router.include_router(documents.router, prefix="/documents")
+
+if settings.is_development:
+    # Debug endpoints for the job queue: never exposed in production
+    api_router.include_router(jobs.router, prefix="/jobs")

@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M20 · Document Model & Upload API
+**Current module:** M22 · PDF Text Extraction
 **Last updated:** 2026-12-11
 
 ---
@@ -45,9 +45,9 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
 | M19 | File Storage Service | ✅ | 2026-12-11 | boto3 StorageService (upload/download/delete, run_in_threadpool), bucket auto-created on startup (warns if storage down), tenant-first keys {org}/{doc}/{safe_filename}, 40 tests |
-| M20 | Document Model & Upload API | 🟡 | | |
-| M21 | Background Worker Setup | ⬜ | | |
-| M22 | PDF Text Extraction | ⬜ | | |
+| M20 | Document Model & Upload API | ✅ | 2026-12-11 | documents table (status pending/processing/ready/failed, columns for later modules), POST /documents/upload (multipart, magic-byte validation, 413/415/400/503), list (paginated)/get/delete, DB↔storage consistency ordering, 51 tests |
+| M21 | Background Worker Setup | ✅ | 2026-12-11 | ARQ on Redis: app/core/queue.py (pool in API lifespan, enqueue, job status), WorkerSettings + ping_task, dev-only /jobs/ping & /jobs/{id}, app logging in worker, 55 tests. Run: `uv run python -m arq app.workers.main.WorkerSettings --watch app` |
+| M22 | PDF Text Extraction | 🟡 | | |
 | M23 | DOCX & TXT Extraction | ⬜ | | |
 | M24 | Website URL Ingestion | ⬜ | | |
 | M25 | Text Chunking | ⬜ | | |
@@ -115,6 +115,8 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-11 | M21 | Producer/queue/consumer; worker is a separate process; pass IDs not objects; idempotent jobs; 202 Accepted | Now 3 terminals: API, worker, frontend |
+| 2026-12-11 | M20 | Upload API; validate bytes not names; order DB/storage steps so failures stay harmless; 404 for other tenants' docs | tests/test_documents.py was missing from the first push → added afterwards |
 | 2026-12-11 | M19 | Object storage for file bytes, DB for metadata; S3 API = swap provider via .env; path traversal protection | boto3 (pure Python) instead of aioboto3 (aiohttp compiled → Smart App Control risk) |
 | 2026-12-11 | M18 | Dashboard shell + org switcher + team settings + invite acceptance page | X-Organization-Id sent explicitly per request; query keys include org id; RouterProvider for React Aria links |
 | 2026-12-11 | M17 | Domain error hierarchy mapped to HTTP in routes; every tenant query filtered by organization_id; SET NULL vs CASCADE | No emails in v1: invite_url is copied manually; frontend /invite/[token] page comes in M18 |

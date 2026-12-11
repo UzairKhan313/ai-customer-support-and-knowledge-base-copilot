@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
     # Uploads
     max_upload_size_mb: int = 10
+    # Redis (job queue)
+    redis_url: str = "redis://localhost:6379/0"
 
     @property
     def max_upload_bytes(self) -> int:
