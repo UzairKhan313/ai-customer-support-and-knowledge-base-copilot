@@ -107,3 +107,19 @@ def run_in_db(client: TestClient):
         return asyncio.run(_with_session())
 
     return _run
+
+
+@pytest.fixture(autouse=True)
+def queued_jobs(monkeypatch) -> list[tuple]:
+    """
+    Record the jobs the documents API enqueues instead of sending them to your dev Redis
+    (where a running worker would try to process test documents).
+    """
+    jobs: list[tuple] = []
+
+    async def _fake_enqueue(function_name: str, *args, **kwargs) -> str:
+        jobs.append((function_name, *args))
+        return f"test-job-{len(jobs)}"
+
+    monkeypatch.setattr("app.api.v1.documents.enqueue", _fake_enqueue)
+    return jobs

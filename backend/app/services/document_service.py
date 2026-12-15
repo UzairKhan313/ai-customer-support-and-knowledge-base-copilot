@@ -252,6 +252,23 @@ async def get_document(
     return result.scalar_one_or_none()
 
 
+# ---------- Retry (M29) ----------
+
+RETRYABLE_STATUSES = (DocumentStatus.FAILED, DocumentStatus.PENDING)
+
+
+async def reset_for_retry(db: AsyncSession, document: Document) -> Document:
+    """Put a failed (or stuck pending) document back in the queue's starting state."""
+    document.status = DocumentStatus.PENDING
+    document.error = None
+    document.content_hash = None  # recomputed by the worker
+    document.duplicate_of_id = None
+    document.chunk_count = 0
+    await db.commit()
+    await db.refresh(document)
+    return document
+
+
 # ---------- Delete ----------
 
 

@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Annotated
 
@@ -6,6 +7,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, UploadFile, status
 from app.api.deps import CurrentOrg, CurrentUser
 from app.core.config import settings
 from app.core.database import DbSession
+from app.core.queue import QueueUnavailableError, enqueue
 from app.models.document import Document
 from app.schemas.document import DocumentRead, DocumentUrlCreate
 from app.services import document_service
@@ -19,6 +21,8 @@ from app.services.document_service import (
 )
 
 router = APIRouter(tags=["documents"])
+logger = logging.getLogger(__name__)
+
 
 _STATUS_BY_ERROR: dict[type[DocumentError], int] = {
     UnsupportedFileError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
@@ -27,6 +31,17 @@ _STATUS_BY_ERROR: dict[type[DocumentError], int] = {
     FileTooLargeError: status.HTTP_413_CONTENT_TOO_LARGE,
     StorageUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
+
+
+async def _queue_ingestion(document_id: uuid.UUID) -> bool:
+    """Ask the worker to process the document (M29). False if Redis is down."""
+    try:
+        await enqueue("ingest_document_task", str(document_id))
+    except QueueUnavailableError:
+        # The document is saved (status pending): the user can press "retry" later
+        logger.warning("Could not queue document %s for processing", document_id)
+        return False
+    return True
 
 
 async def _get_or_404(db: DbSession, org: CurrentOrg, document_id: uuid.UUID) -> Document:
@@ -47,11 +62,14 @@ async def upload_document(
     # Read at most limit + 1 bytes: enough to detect "too large" without loading a huge file
     data = await file.read(settings.max_upload_bytes + 1)
     try:
-        return await document_service.create_uploaded_document(
+        document = await document_service.create_uploaded_document(
             db, org.organization.id, current_user.id, file.filename or "upload", data, title
         )
     except DocumentError as error:
         raise HTTPException(status_code=_STATUS_BY_ERROR[type(error)], detail=str(error)) from None
+
+    await _queue_ingestion(document.id)
+    return document
 
 
 @router.post("/url", response_model=DocumentRead, status_code=status.HTTP_201_CREATED)
@@ -59,11 +77,13 @@ async def add_url_document(
     data: DocumentUrlCreate, org: CurrentOrg, current_user: CurrentUser, db: DbSession
 ) -> Document:
     try:
-        return await document_service.create_url_document(
+        document = await document_service.create_url_document(
             db, org.organization.id, current_user.id, data.url, data.title
         )
     except DocumentError as error:
         raise HTTPException(status_code=_STATUS_BY_ERROR[type(error)], detail=str(error)) from None
+    await _queue_ingestion(document.id)
+    return document
 
 
 @router.get("", response_model=list[DocumentRead])
@@ -79,6 +99,25 @@ async def list_documents(
 @router.get("/{document_id}", response_model=DocumentRead)
 async def get_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> Document:
     return await _get_or_404(db, org, document_id)
+
+
+@router.post(
+    "/{document_id}/retry", response_model=DocumentRead, status_code=status.HTTP_202_ACCEPTED
+)
+async def retry_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> Document:
+    document = await _get_or_404(db, org, document_id)
+    if document.status not in document_service.RETRYABLE_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only failed or pending documents can be retried",
+        )
+    document = await document_service.reset_for_retry(db, document)
+    if not await _queue_ingestion(document.id):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The job queue is unavailable, please try again later",
+        )
+    return document
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

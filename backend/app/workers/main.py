@@ -1,27 +1,34 @@
 import logging
 from typing import Any
 
+from fastapi.concurrency import run_in_threadpool
+
+from app.core.database import engine
 from app.core.logging import configure_logging
 from app.core.queue import redis_settings
-from app.workers.tasks import ping_task
+from app.services.embeddings import get_embedding_service
+from app.workers.tasks import ingest_document_task, ping_task
 
 logger = logging.getLogger(__name__)
 
 
 async def startup(ctx: dict[str, Any]) -> None:
     configure_logging()
+    # Load the embedding model once, before the first job (takes a few seconds)
+    await run_in_threadpool(get_embedding_service().warm_up)
     logger.info("Worker started")
-    # Later: create a DB session factory, load the embedding model once (M27/M29)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
+    await engine.dispose()  # close database connections cleanly
     logger.info("Worker stopped")
 
 
 class WorkerSettings:
     """What `arq app.workers.main.WorkerSettings` runs."""
 
-    functions = [ping_task]  # every job the worker may run must be listed here
+    # Every job the worker may run must be listed here
+    functions = [ping_task, ingest_document_task]
     redis_settings = redis_settings()
     on_startup = startup
     on_shutdown = shutdown

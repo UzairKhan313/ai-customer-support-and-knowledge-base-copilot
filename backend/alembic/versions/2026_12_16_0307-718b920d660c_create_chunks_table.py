@@ -7,10 +7,12 @@ Create Date: 2026-12-16 03:07:17.276730
 """
 
 from collections.abc import Sequence
+
 import pgvector.sqlalchemy
 import sqlalchemy as sa  # noqa: F401
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "718b920d660c"
