@@ -5,6 +5,7 @@ from app.models.membership import MemberRole, Membership
 from app.models.organization import Organization
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
+from app.models.chunk import DocumentChunk
 
 __all__ = [
     "Invitation",
@@ -16,4 +17,5 @@ __all__ = [
     "Document",
     "DocumentSourceType",
     "DocumentStatus",
+    "DocumentChunk",
 ]
