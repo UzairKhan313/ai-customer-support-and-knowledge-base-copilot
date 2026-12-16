@@ -7,6 +7,7 @@ import {
   FlaskConicalIcon,
   LayoutDashboardIcon,
   LogOutIcon,
+  MessageCircleIcon,
   MessagesSquareIcon,
   SettingsIcon,
   SparklesIcon,
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboardIcon },
   { href: "/knowledge-base", label: "Knowledge Base", icon: BookOpenIcon },
+  { href: "/chat", label: "Chat", icon: MessageCircleIcon },
   { href: "/assistants", label: "Assistants", icon: BotIcon },
   { href: "/conversations", label: "Conversations", icon: MessagesSquareIcon },
   { href: "/analytics", label: "Analytics", icon: ChartColumnIcon },

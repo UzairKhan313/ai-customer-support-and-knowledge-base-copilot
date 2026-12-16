@@ -6,6 +6,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-evidence: var(--evidence);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -73,6 +74,8 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
+  /* Chat: the one accent, reserved for evidence (citations and sources, M36) */
+  --evidence: oklch(0.511 0.096 186.4);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -84,6 +87,7 @@
 }
 
 .dark {
+  --evidence: oklch(0.704 0.14 182.5);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -126,5 +130,90 @@
   }
   html {
     @apply font-sans;
+  }
+}
+/* Assistant answers (M36): comfortable reading, rendered from Markdown */
+@layer components {
+  .answer-prose {
+    max-width: 68ch;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+  }
+  .answer-prose > * + * {
+    margin-top: 0.75em;
+  }
+  .answer-prose strong {
+    font-weight: 600;
+  }
+  .answer-prose ul,
+  .answer-prose ol {
+    padding-left: 1.25em;
+  }
+  .answer-prose ul {
+    list-style: disc;
+  }
+  .answer-prose ol {
+    list-style: decimal;
+  }
+  .answer-prose li + li {
+    margin-top: 0.25em;
+  }
+  .answer-prose li::marker {
+    color: var(--muted-foreground);
+  }
+  .answer-prose h1,
+  .answer-prose h2,
+  .answer-prose h3 {
+    font-weight: 600;
+    line-height: 1.35;
+    margin-top: 1.25em;
+  }
+  .answer-prose a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .answer-prose code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background: var(--muted);
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
+  }
+  /* Typing caret at the very end of a streaming answer (after the last paragraph or list item) */
+  .answer-prose[data-streaming] > :last-child:not(ul, ol)::after,
+  .answer-prose[data-streaming] > :is(ul, ol):last-child > li:last-child::after {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 1.05em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.7;
+    animation: answer-caret 1s steps(2, start) infinite;
+  }
+  .answer-prose table {
+    font-size: 0.875rem;
+    border-collapse: collapse;
+  }
+  .answer-prose th,
+  .answer-prose td {
+    border: 1px solid var(--border);
+    padding: 0.35em 0.6em;
+    text-align: left;
+  }
+}
+
+@keyframes answer-caret {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-prose[data-streaming] > *::after,
+  .answer-prose[data-streaming] li::after {
+    animation: none;
   }
 }

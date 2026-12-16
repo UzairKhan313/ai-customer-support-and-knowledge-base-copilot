@@ -25,7 +25,7 @@ export function PendingInvitationsCard({ orgId }: { orgId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Pending invitations</CardTitle>
-        <CardDescription>Invite links that haven't been used yet.</CardDescription>
+        <CardDescription>Invite links that haven&apos;t been used yet.</CardDescription>
       </CardHeader>
       <CardContent>
         {isPending && <p className="text-sm text-muted-foreground">Loading…</p>}

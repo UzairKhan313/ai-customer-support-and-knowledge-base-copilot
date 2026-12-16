@@ -81,3 +81,52 @@ export type DocumentChunk = {
   heading: string | null;
   token_count: number;
 };
+// ---------- Chat (M33–M36) ----------
+
+export type Citation = {
+  number: number; // the [n] used in the answer text
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  page_number: number | null;
+  heading: string | null;
+  snippet: string;
+  score: number;
+};
+
+export type Conversation = {
+  id: string;
+  title: string;
+  channel: "dashboard" | "widget";
+  created_at: string;
+  last_message_at: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations: Citation[];
+  provider: string | null;
+  model: string | null;
+  latency_ms: number | null;
+  created_at: string;
+};
+
+/** Events of POST /chat/stream (M35), in order: start, token…, citations, done (or error). */
+export type ChatStreamEvent =
+  | { event: "start"; data: { conversation_id: string; user_message_id: string } }
+  | { event: "token"; data: { text: string } }
+  | { event: "citations"; data: Citation[] }
+  | {
+      event: "done";
+      data: {
+        message_id: string;
+        content: string;
+        provider: string | null;
+        model: string | null;
+        latency_ms: number | null;
+        first_token_ms: number | null;
+      };
+    }
+  | { event: "error"; data: { message: string } };

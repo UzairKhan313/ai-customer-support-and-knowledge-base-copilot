@@ -102,6 +102,42 @@ export async function apiFetch<T>(
   return data as T;
 }
 
+/**
+ * POST that returns the raw Response, for Server-Sent Events (M36): the caller reads the
+ * stream itself. Same auth as apiFetch: bearer token, one refresh + retry on 401.
+ */
+export async function apiStream(
+  path: string,
+  body: unknown,
+  options: { headers?: Record<string, string>; signal?: AbortSignal } = {},
+  retryOnUnauthorized = true,
+): Promise<Response> {
+  const token = getAccessToken();
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    credentials: "include",
+    signal: options.signal,
+    headers: {
+      Accept: "text/event-stream",
+      "Content-Type": "application/json",
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...options.headers,
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (res.status === 401 && retryOnUnauthorized) {
+    const newToken = await refreshAccessToken();
+    if (newToken) return apiStream(path, body, options, false);
+  }
+  // Errors raised BEFORE the stream starts (404, 422...) are normal JSON responses
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, getErrorMessage(data, res.status), data);
+  }
+  return res;
+}
+
 /** Shortcuts: api.get<User>("/auth/me"), api.post("/auth/login", { email, password }) */
 export const api = {
   get: <T>(path: string, opts?: RequestOptions) => apiFetch<T>(path, { ...opts, method: "GET" }),

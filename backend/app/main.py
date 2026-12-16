@@ -2,12 +2,14 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine
 from app.core.queue import close_queue, init_queue
+from app.services.embeddings import get_embedding_service
 from app.services.storage_service import storage
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,12 @@ async def lifespan(app: FastAPI):
             "(docker compose up -d redis).",
             settings.redis_url,
         )
+    try:
+        # Load the embedding model NOW, not on the first question: otherwise the first chat
+        # after every restart waits 2-4 s for it (measured in M35). Same as the worker (M29).
+        await run_in_threadpool(get_embedding_service().warm_up)
+    except Exception:
+        logger.warning("Embedding model not loaded at startup; it will load on first use.")
     yield
     # Shutdown
     await close_queue()
