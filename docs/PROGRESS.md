@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M33 · Basic Answer Endpoint
+**Current module:** M34 · Conversations & Messages
 **Last updated:** 2026-12-12
 
 ---
@@ -64,8 +64,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 |---|---|---|---|---|
 | M31 | LLM Service | ✅ | 2026-12-17 | `services/llm.py` on the official `openai` SDK (not LiteLLM: its PyPI package was compromised twice in 2026): Groq `openai/gpt-oss-120b` primary, Gemini `gemini-2.5-flash` fallback via their OpenAI-compatible endpoints; SDK retries 429/5xx with backoff, our fallback on any API error or empty answer; `stream()` falls back only before the first token; provider without key = disabled; `scripts/llm_check.py`; 10 tests with httpx2 MockTransport, 173 tests total |
 | M32 | Dense (Vector) Retrieval | ✅ | 2026-12-17 | `retrieval/dense.py`: embed query (BGE instruction) → pgvector `<=>` cosine distance, filtered by organization_id + ready documents, `SET LOCAL hnsw.iterative_scan = strict_order` (filter runs after HNSW scan); RetrievedChunk carries title/page/heading/chunk_index for citations; `POST /search` (raw retrieval, no LLM); verified on real data (CV question → CV chunks 0.72, WWII question → Wikipedia 0.76); 181 tests |
-| M33 | Basic Answer Endpoint | 🟡 | | |
-| M34 | Conversations & Messages | ⬜ | | |
+| M33 | Basic Answer Endpoint | ✅ | 2026-12-17 | `rag/prompts.py` (grounding rules, numbered sources with title · page · heading, fixed "I don't know" sentence, prompt-injection rule) + `rag/answer.py` (dense top 5 → commit before the LLM call → LLM → citations parsed from the answer, invented numbers dropped, 【n】 normalized to [n]); `POST /chat/ask` → {answer, citations, provider, model}, 503 when no LLM answers; verified live with Groq (correct cited answers, "I don't know" for an unknown question); 195 tests |
+| M34 | Conversations & Messages | 🟡 | | |
 | M35 | Streaming Responses | ⬜ | | |
 | M36 | Chat UI (Dashboard) | ⬜ | | 🏁 MVP milestone |
 | M37 | Keyword Search | ⬜ | | |
@@ -117,6 +117,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-17 | M33 | RAG = retrieve → numbered sources in the prompt → cite → map citations back; a fixed refusal sentence makes "I don't know" detectable; never hold a DB transaction during a slow external call; test the LLM path with a fake, then check the real model by hand | gpt-oss cites with 【1】 (OpenAI-style brackets) despite the prompt → citations were empty in the live test; fixed by normalizing to [n] + "plain square brackets" in the rules |
 | 2026-12-17 | M32 | Score = 1 − cosine distance, but only the ranking is meaningful (unrelated text still ≈ 0.4–0.5 with BGE) → no fixed score cut-off; HNSW filters after the index scan → iterative scans for tenant filters; tenant filter in EVERY retrieval query | documents router was included twice in router.py (fixed). Seen in results: PDF text sometimes misses spaces between lines ("KhanFull Stack"), Wikipedia chunks keep "[ 1 ]" citation markers → extraction clean-up later |
 | 2026-12-17 | M31 | Providers speaking the same API format → one SDK, swap base_url/key/model; retry (same provider, transient) vs fallback (next provider); never switch providers mid-stream; reasoning models need `reasoning_effort` + enough max_tokens | Groq retired llama-3.3-70b-versatile (Aug 2026) and Google shut down gemini-2.0-flash (Jun 2026) → model names live in .env; openai SDK 3.x uses httpx2 (Pydantic's fork) |
 | 2026-12-16 | M30 | `refetchInterval` as a function = poll only while needed; `mutate` + callbacks for fire-and-forget actions, `mutateAsync` + try/catch only when awaiting (forms, sequential uploads); FormData must not get a manual Content-Type; with cacheComponents, URL reads in a layout need `<Suspense>` on dynamic routes | `next build` failed on `/invite/[token]` (M17) and the new `[documentId]` route → Suspense boundaries; deleting an original left its duplicate without chunks → oldest duplicate now takes over |
