@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M31 · LLM Service
+**Current module:** M32 · Dense (Vector) Retrieval
 **Last updated:** 2026-12-12
 
 ---
@@ -62,8 +62,8 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 ## Phase 4 — RAG Engine & Chat
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M31 | LLM Service | 🟡 | | |
-| M32 | Dense (Vector) Retrieval | ⬜ | | |
+| M31 | LLM Service | ✅ | 2026-12-17 | `services/llm.py` on the official `openai` SDK (not LiteLLM: its PyPI package was compromised twice in 2026): Groq `openai/gpt-oss-120b` primary, Gemini `gemini-2.5-flash` fallback via their OpenAI-compatible endpoints; SDK retries 429/5xx with backoff, our fallback on any API error or empty answer; `stream()` falls back only before the first token; provider without key = disabled; `scripts/llm_check.py`; 10 tests with httpx2 MockTransport, 173 tests total |
+| M32 | Dense (Vector) Retrieval | 🟡 | | |
 | M33 | Basic Answer Endpoint | ⬜ | | |
 | M34 | Conversations & Messages | ⬜ | | |
 | M35 | Streaming Responses | ⬜ | | |
@@ -117,6 +117,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-17 | M31 | Providers speaking the same API format → one SDK, swap base_url/key/model; retry (same provider, transient) vs fallback (next provider); never switch providers mid-stream; reasoning models need `reasoning_effort` + enough max_tokens | Groq retired llama-3.3-70b-versatile (Aug 2026) and Google shut down gemini-2.0-flash (Jun 2026) → model names live in .env; openai SDK 3.x uses httpx2 (Pydantic's fork) |
 | 2026-12-16 | M30 | `refetchInterval` as a function = poll only while needed; `mutate` + callbacks for fire-and-forget actions, `mutateAsync` + try/catch only when awaiting (forms, sequential uploads); FormData must not get a manual Content-Type; with cacheComponents, URL reads in a layout need `<Suspense>` on dynamic routes | `next build` failed on `/invite/[token]` (M17) and the new `[documentId]` route → Suspense boundaries; deleting an original left its duplicate without chunks → oldest duplicate now takes over |
 | 2026-12-16 | M29 | API never does heavy work: save row + queue job; worker owns processing; one transaction for chunks + status; idempotent jobs; user-facing vs internal error messages | Worker wasn't running → documents stuck on Queued (diagnosed with `/jobs/ping`); stray `functions = [...]` line pasted into config.py; WorkerSettings class accidentally deleted. Web pages keep some navigation noise (e.g. Wikipedia language list) → improve extraction later |
 | 2026-12-16 | M28 | Two search paths: vector (meaning, HNSW graph index, `<=>` cosine distance) + keyword (tsvector, GIN inverted index, stemming refunds→refund); generated column = Postgres keeps keywords in sync; denormalized org_id = no join + tenant safety | Alembic autogenerate doesn't import pgvector → add `import pgvector.sqlalchemy` by hand; run `ruff check --fix` + `ruff format` on generated migrations |

@@ -29,6 +29,7 @@ class DocumentUrlCreate(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
     title: str | None = Field(default=None, max_length=500)
 
+
 class ChunkRead(BaseModel):
     """One chunk, for the knowledge base detail view (M30). No embedding: 384 numbers."""
 

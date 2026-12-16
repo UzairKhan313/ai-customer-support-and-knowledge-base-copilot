@@ -47,6 +47,16 @@ class Settings(BaseSettings):
     # BGE's recommended instruction for short search queries (compare with/without in M56)
     embedding_query_instruction: str = "Represent this sentence for searching relevant passages: "
 
+    # LLM providers (M31): a provider without an API key is disabled
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_reasoning_effort: str = "low"  # gpt-oss thinks first: low = faster, fewer tokens
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_reasoning_effort: str = "none"  # "none" (no thinking) only works on 2.5 models
+    llm_timeout_seconds: float = 30.0
+    llm_max_retries: int = 2  # per provider, with backoff (429 / 5xx / timeouts)
+
     # Redis (job queue)
     redis_url: str = "redis://localhost:6379/0"
 
