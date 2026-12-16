@@ -1,17 +1,9 @@
-import { BookOpenIcon } from "lucide-react";
 import type { Metadata } from "next";
 
-import { ComingSoon } from "@/components/dashboard/coming-soon";
+import { KnowledgeBase } from "@/components/knowledge-base/knowledge-base";
 
 export const metadata: Metadata = { title: "Knowledge Base" };
 
 export default function KnowledgeBasePage() {
-  return (
-    <ComingSoon
-      title="Knowledge Base"
-      description="Upload documents and website pages your assistant answers from."
-      module="M30"
-      icon={BookOpenIcon}
-    />
-  );
+  return <KnowledgeBase />;
 }

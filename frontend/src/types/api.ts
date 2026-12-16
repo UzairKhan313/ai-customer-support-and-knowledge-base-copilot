@@ -48,3 +48,36 @@ export type Invitation = {
 };
 
 export type InvitationCreated = Invitation & { invite_url: string };
+
+
+// ---------- Knowledge base (M19–M30) ----------
+
+export type DocumentStatus = "pending" | "processing" | "ready" | "failed" | "duplicate";
+export type DocumentSourceType = "pdf" | "docx" | "txt" | "url";
+
+/** Named KnowledgeDocument because `Document` is already the browser's DOM type. */
+export type KnowledgeDocument = {
+  id: string;
+  title: string;
+  source_type: DocumentSourceType;
+  status: DocumentStatus;
+  filename: string | null;
+  source_url: string | null;
+  content_type: string | null;
+  size_bytes: number | null;
+  chunk_count: number;
+  error: string | null;
+  duplicate_of_id: string | null;
+  uploaded_by_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DocumentChunk = {
+  id: string;
+  chunk_index: number;
+  content: string;
+  page_number: number | null;
+  heading: string | null;
+  token_count: number;
+};

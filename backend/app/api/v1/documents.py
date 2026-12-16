@@ -8,8 +8,9 @@ from app.api.deps import CurrentOrg, CurrentUser
 from app.core.config import settings
 from app.core.database import DbSession
 from app.core.queue import QueueUnavailableError, enqueue
+from app.models.chunk import DocumentChunk
 from app.models.document import Document
-from app.schemas.document import DocumentRead, DocumentUrlCreate
+from app.schemas.document import ChunkRead, DocumentRead, DocumentUrlCreate
 from app.services import document_service
 from app.services.document_service import (
     DocumentError,
@@ -101,15 +102,27 @@ async def get_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession) -
     return await _get_or_404(db, org, document_id)
 
 
+@router.get("/{document_id}/chunks", response_model=list[ChunkRead])
+async def list_document_chunks(
+    document_id: uuid.UUID,
+    org: CurrentOrg,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[DocumentChunk]:
+    document = await _get_or_404(db, org, document_id)  # 404 for other tenants' documents
+    return await document_service.list_chunks(db, document, limit, offset)
+
+
 @router.post(
     "/{document_id}/retry", response_model=DocumentRead, status_code=status.HTTP_202_ACCEPTED
 )
 async def retry_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> Document:
     document = await _get_or_404(db, org, document_id)
-    if document.status not in document_service.RETRYABLE_STATUSES:
+    if not document_service.can_retry(document):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Only failed or pending documents can be retried",
+            detail="Only failed, pending or orphaned duplicate documents can be retried",
         )
     document = await document_service.reset_for_retry(db, document)
     if not await _queue_ingestion(document.id):
@@ -123,4 +136,6 @@ async def retry_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession)
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> None:
     document = await _get_or_404(db, org, document_id)
-    await document_service.delete_document(db, document)
+    successor = await document_service.delete_document(db, document)
+    if successor is not None:
+        await _queue_ingestion(successor.id)  # a duplicate took over: process it now

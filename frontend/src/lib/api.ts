@@ -20,7 +20,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = Omit<RequestInit, "body" | "headers"> & {
-  body?: unknown; // plain object, auto-converted to JSON
+  body?: unknown; // plain object (sent as JSON) or FormData (file uploads)
   headers?: Record<string, string>;
 };
 
@@ -72,17 +72,19 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const { body, headers, ...init } = options;
   const token = getAccessToken();
+  // File uploads: the browser sets "multipart/form-data; boundary=..." itself
+  const isFormData = body instanceof FormData;
 
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     credentials: "include", // send cookies (refresh token from M10)
     headers: {
       Accept: "application/json",
-      ...(body !== undefined && { "Content-Type": "application/json" }),
+      ...(body !== undefined && !isFormData && { "Content-Type": "application/json" }),
       ...(token && { Authorization: `Bearer ${token}` }),
       ...headers,
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });
 
   // Access token missing/expired → refresh once, then retry the original request

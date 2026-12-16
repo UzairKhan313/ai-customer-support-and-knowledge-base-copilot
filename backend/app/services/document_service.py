@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.models.chunk import DocumentChunk
 from app.models.document import Document, DocumentSourceType, DocumentStatus
 from app.services.storage_service import document_key, storage
 from app.services.url_safety import UnsafeUrlError, ensure_public_url
@@ -252,9 +253,34 @@ async def get_document(
     return result.scalar_one_or_none()
 
 
+async def list_chunks(
+    db: AsyncSession, document: Document, limit: int = 50, offset: int = 0
+) -> list[DocumentChunk]:
+    """A document's chunks in reading order (the caller already checked the document's org)."""
+    result = await db.execute(
+        select(DocumentChunk)
+        .where(
+            DocumentChunk.document_id == document.id,
+            DocumentChunk.organization_id == document.organization_id,
+        )
+        .order_by(DocumentChunk.chunk_index)
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(result.scalars().all())
+
+
 # ---------- Retry (M29) ----------
 
 RETRYABLE_STATUSES = (DocumentStatus.FAILED, DocumentStatus.PENDING)
+
+
+def can_retry(document: Document) -> bool:
+    """Failed / stuck documents, and duplicates whose original no longer exists."""
+    if document.status in RETRYABLE_STATUSES:
+        return True
+    # duplicate_of_id becomes NULL when the original is deleted (ON DELETE SET NULL)
+    return document.status == DocumentStatus.DUPLICATE and document.duplicate_of_id is None
 
 
 async def reset_for_retry(db: AsyncSession, document: Document) -> Document:
@@ -272,10 +298,46 @@ async def reset_for_retry(db: AsyncSession, document: Document) -> Document:
 # ---------- Delete ----------
 
 
-async def delete_document(db: AsyncSession, document: Document) -> None:
-    storage_key = document.storage_key
+async def _promote_duplicate(db: AsyncSession, original: Document) -> Document | None:
+    """
+    The original is about to be deleted: its oldest duplicate takes its place (back to
+    pending, so the worker processes it), and the other duplicates now point to that one.
+    Without this, the content would silently disappear from the knowledge base.
+    """
+    result = await db.execute(
+        select(Document)
+        .where(
+            Document.duplicate_of_id == original.id,
+            Document.status == DocumentStatus.DUPLICATE,
+        )
+        .order_by(Document.created_at, Document.id)
+    )
+    duplicates = list(result.scalars().all())
+    if not duplicates:
+        return None
 
-    # Row first: worst case is an orphan file, never a document pointing to nothing
+    successor, *others = duplicates
+
+    successor.status = DocumentStatus.PENDING
+    successor.error = None
+    successor.content_hash = None  # recomputed by the worker
+    successor.duplicate_of_id = None
+    successor.chunk_count = 0
+    for duplicate in others:
+        duplicate.duplicate_of_id = successor.id
+    return successor
+
+
+async def delete_document(db: AsyncSession, document: Document) -> Document | None:
+    """
+    Delete a document and its file. If it had duplicates, the oldest one takes over:
+    it's returned so the caller can queue it for processing.
+    """
+    storage_key = document.storage_key
+    successor = await _promote_duplicate(db, document)
+
+    # Row first: worst case is an orphan file, never a document pointing to nothing.
+    # Promotion + delete in ONE transaction: never "original gone, nobody took over".
     await db.delete(document)
     await db.commit()
 
@@ -284,3 +346,5 @@ async def delete_document(db: AsyncSession, document: Document) -> None:
             await storage.delete(storage_key)
         except (BotoCoreError, ClientError):
             logger.warning("Could not delete stored file %s (left orphaned)", storage_key)
+
+    return successor

@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M29 · Ingestion Pipeline
+**Current module:** M31 · LLM Service
 **Last updated:** 2026-12-12
 
 ---
@@ -54,13 +54,15 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M26 | Duplicate Detection | ✅ | 2026-12-12 | SHA-256 of NFKC-normalized extracted text (not file bytes), status `duplicate` + self-FK duplicate_of_id (SET NULL), partial unique index (org, content_hash) for active docs, find_original_document/apply_content_hash for the worker, run_in_db test fixture, 123 tests |
 | M27 | Embedding Service | ✅ | 2026-12-16 | FastEmbed local model BAAI/bge-small-en-v1.5 (384 dims, normalized, free), lazy thread-safe load + lru_cache singleton, query instruction prefix for searches only, heading-prefixed embedding_input, async wrappers via threadpool, model cached in gitignored backend/models_cache, backend moved to WSL Ubuntu, 133 tests |
 | M28 | Chunk Storage & Indexes | ✅ | 2026-12-16 | `chunks` table (DocumentChunk): org_id copied for tenant filtering, vector(384) embedding + HNSW index (cosine, m=16, ef_construction=64), generated tsvector (heading + content) + GIN index, unique (document_id, chunk_index), CASCADE on document delete, pgvector Python package, 140 tests |
-| M29 | Ingestion Pipeline | 🟡 | | |
-| M30 | Knowledge Base UI | ⬜ | | |
+| M29 | Ingestion Pipeline | ✅ | 2026-12-16 | ARQ `ingest_document_task`: download/fetch → parse → content-hash dedupe → chunk → embed → save chunks + `ready` in one transaction; user-fixable errors → `failed` + message, unexpected → generic message + log; IntegrityError race → `arq.Retry`; idempotent re-runs; jobs queued after upload/URL add; `POST /documents/{id}/retry`; model warmed up at worker start; verified live (PDF 9 chunks, Wikipedia page 226 chunks) |
+| M30 | Knowledge Base UI | ✅ | 2026-12-16 | React Aria DropZone/FileTrigger upload, Add-web-page modal (zod), documents table with status badges + retry/delete, polling every 3 s only while something is pending/processing, detail page with chunks (`GET /documents/{id}/chunks`), FormData support in apiFetch, Suspense in dashboard layout + invite page (cacheComponents build fix), duplicate promotion when an original is deleted + retry for orphaned duplicates |
+
+> 🏁 **Phase 3 complete — 2026-12-16**
 
 ## Phase 4 — RAG Engine & Chat
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M31 | LLM Service | ⬜ | | |
+| M31 | LLM Service | 🟡 | | |
 | M32 | Dense (Vector) Retrieval | ⬜ | | |
 | M33 | Basic Answer Endpoint | ⬜ | | |
 | M34 | Conversations & Messages | ⬜ | | |
@@ -115,6 +117,8 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-16 | M30 | `refetchInterval` as a function = poll only while needed; `mutate` + callbacks for fire-and-forget actions, `mutateAsync` + try/catch only when awaiting (forms, sequential uploads); FormData must not get a manual Content-Type; with cacheComponents, URL reads in a layout need `<Suspense>` on dynamic routes | `next build` failed on `/invite/[token]` (M17) and the new `[documentId]` route → Suspense boundaries; deleting an original left its duplicate without chunks → oldest duplicate now takes over |
+| 2026-12-16 | M29 | API never does heavy work: save row + queue job; worker owns processing; one transaction for chunks + status; idempotent jobs; user-facing vs internal error messages | Worker wasn't running → documents stuck on Queued (diagnosed with `/jobs/ping`); stray `functions = [...]` line pasted into config.py; WorkerSettings class accidentally deleted. Web pages keep some navigation noise (e.g. Wikipedia language list) → improve extraction later |
 | 2026-12-16 | M28 | Two search paths: vector (meaning, HNSW graph index, `<=>` cosine distance) + keyword (tsvector, GIN inverted index, stemming refunds→refund); generated column = Postgres keeps keywords in sync; denormalized org_id = no join + tenant safety | Alembic autogenerate doesn't import pgvector → add `import pgvector.sqlalchemy` by hand; run `ruff check --fix` + `ruff format` on generated migrations |
 | 2026-12-16 | M27 | Embeddings turn text into vectors so similar meaning = close vectors; normalized → cosine = dot product; queries get an instruction prefix, documents don't; model loads once per process | Smart App Control blocked FastEmbed's compiled mmh3 → backend now runs in WSL Ubuntu (git + frontend stay in PowerShell). Running pytest from PowerShell fails with 'Application Control policy' — use Ubuntu |
 | 2026-12-12 | M26 | Duplicates crowd top-k results; dedup per tenant; partial unique index = DB guarantee for active docs only; race → IntegrityError → job retry | Step 3 (service functions) was skipped at first → added after 3 test failures |
