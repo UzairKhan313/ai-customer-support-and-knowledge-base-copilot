@@ -9,7 +9,7 @@ official `openai` SDK talks to both: we only change base_url, key and model.
 
 import logging
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
@@ -97,12 +97,18 @@ class LLMService:
         raise LLMError("All LLM providers failed: " + " | ".join(errors))
 
     async def stream(
-        self, messages: list[Message], *, temperature: float = 0.2, max_tokens: int = 1024
+        self,
+        messages: list[Message],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 1024,
+        on_start: Callable[[str, str], None] | None = None,
     ) -> AsyncIterator[str]:
         """
         Answer piece by piece (for live typing in the chat, M35).
         Falls back only BEFORE the first piece: once text reached the user, switching
         providers would show a mix of two different answers, so a later failure is raised.
+        `on_start(provider, model)` is called once, when a provider starts answering.
         """
         self._require_providers()
         errors: list[str] = []
@@ -122,6 +128,8 @@ class LLMService:
                         continue  # e.g. a final usage-only chunk
                     piece = chunk.choices[0].delta.content
                     if piece:
+                        if not sent_anything and on_start:
+                            on_start(provider.name, provider.model)
                         sent_anything = True
                         yield piece
             except APIError as error:

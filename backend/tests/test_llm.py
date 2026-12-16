@@ -153,6 +153,17 @@ def test_stream_yields_pieces_in_order():
     assert groq.requests[0]["stream"] is True
 
 
+def test_stream_reports_which_provider_answers():
+    started: list[tuple[str, str]] = []
+    service = LLMService(
+        [_provider("groq", FakeApi(status=429)), _provider("gemini", FakeApi(pieces=["Hi"]))]
+    )
+
+    _collect(service.stream(MESSAGES, on_start=lambda name, model: started.append((name, model))))
+
+    assert started == [("gemini", "gemini-model")]  # once, and only for the provider that answered
+
+
 def test_stream_falls_back_before_first_piece():
     gemini = FakeApi(pieces=["From ", "Gemini"])
     service = LLMService([_provider("groq", FakeApi(status=429)), _provider("gemini", gemini)])

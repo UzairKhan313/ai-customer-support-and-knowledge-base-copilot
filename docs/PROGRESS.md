@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M34 · Conversations & Messages
+**Current module:** M36 · Chat UI (Dashboard)
 **Last updated:** 2026-12-12
 
 ---
@@ -65,9 +65,9 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M31 | LLM Service | ✅ | 2026-12-17 | `services/llm.py` on the official `openai` SDK (not LiteLLM: its PyPI package was compromised twice in 2026): Groq `openai/gpt-oss-120b` primary, Gemini `gemini-2.5-flash` fallback via their OpenAI-compatible endpoints; SDK retries 429/5xx with backoff, our fallback on any API error or empty answer; `stream()` falls back only before the first token; provider without key = disabled; `scripts/llm_check.py`; 10 tests with httpx2 MockTransport, 173 tests total |
 | M32 | Dense (Vector) Retrieval | ✅ | 2026-12-17 | `retrieval/dense.py`: embed query (BGE instruction) → pgvector `<=>` cosine distance, filtered by organization_id + ready documents, `SET LOCAL hnsw.iterative_scan = strict_order` (filter runs after HNSW scan); RetrievedChunk carries title/page/heading/chunk_index for citations; `POST /search` (raw retrieval, no LLM); verified on real data (CV question → CV chunks 0.72, WWII question → Wikipedia 0.76); 181 tests |
 | M33 | Basic Answer Endpoint | ✅ | 2026-12-17 | `rag/prompts.py` (grounding rules, numbered sources with title · page · heading, fixed "I don't know" sentence, prompt-injection rule) + `rag/answer.py` (dense top 5 → commit before the LLM call → LLM → citations parsed from the answer, invented numbers dropped, 【n】 normalized to [n]); `POST /chat/ask` → {answer, citations, provider, model}, 503 when no LLM answers; verified live with Groq (correct cited answers, "I don't know" for an unknown question); 195 tests |
-| M34 | Conversations & Messages | 🟡 | | |
-| M35 | Streaming Responses | ⬜ | | |
-| M36 | Chat UI (Dashboard) | ⬜ | | 🏁 MVP milestone |
+| M34 | Conversations & Messages | ✅ | 2026-12-17 | `conversations` (org, owner user_id nullable for widget visitors, channel dashboard/widget, title from first question, last_message_at) + `messages` (role, content, citations as JSONB snapshot, provider/model/latency/tokens, org_id copied); `POST /chat` saves the question first, then the answer; `GET/POST /conversations`, `GET /conversations/{id}/messages`; private per user (404 otherwise); shared `models/types.str_enum`; verified live; 204 tests |
+| M35 | Streaming Responses | ✅ | 2026-12-17 | `POST /chat/stream` with FastAPI's built-in SSE (`fastapi.sse`): events start → token… → citations → done (clean content, provider, latency, first_token_ms) or error; conversation checked in a dependency before the stream (404 impossible once streaming); `AnswerStream` + shared `retrieve_sources`/`finish_answer`; `LLMService.stream(on_start=…)` reports the provider; verified live: 228 tokens arriving progressively, first token ≈ 0.4 s warm; 215 tests |
+| M36 | Chat UI (Dashboard) | 🟡 | | 🏁 MVP milestone |
 | M37 | Keyword Search | ⬜ | | |
 | M38 | Hybrid Search with RRF | ⬜ | | |
 | M39 | Cross-Encoder Reranking | ⬜ | | |
@@ -117,6 +117,8 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-17 | M35 | SSE = one long HTTP response of `event:`/`data:` blocks; once the first byte is sent the status code is fixed → validate in dependencies, report later failures as an `error` event; yield-dependencies (DB session) stay open until the stream ends; stream raw tokens, send the cleaned text in `done` | Cold start: the first question after an API restart waits ≈ 2–4 s for the embedding model to load (warm: ≈ 0.4 s to first token) → warm it up at API startup. `test_invite_link_works_only_once` failed once (unrelated, code unchanged since M17) → re-run |
+| 2026-12-17 | M34 | Store citations as a snapshot, not FKs to chunks (chunks get deleted/re-processed); save the user's message before the slow/fallible LLM call; assigning func.now() to an ORM attribute expires it (lazy load → MissingGreenlet in async) → use Python datetimes | `api/v1/conversations.py` was missing (ImportError at startup) and `__all__` had a merged name; 500s until `alembic upgrade head` was run — tests use create_all, so they can't catch a missing migration |
 | 2026-12-17 | M33 | RAG = retrieve → numbered sources in the prompt → cite → map citations back; a fixed refusal sentence makes "I don't know" detectable; never hold a DB transaction during a slow external call; test the LLM path with a fake, then check the real model by hand | gpt-oss cites with 【1】 (OpenAI-style brackets) despite the prompt → citations were empty in the live test; fixed by normalizing to [n] + "plain square brackets" in the rules |
 | 2026-12-17 | M32 | Score = 1 − cosine distance, but only the ranking is meaningful (unrelated text still ≈ 0.4–0.5 with BGE) → no fixed score cut-off; HNSW filters after the index scan → iterative scans for tenant filters; tenant filter in EVERY retrieval query | documents router was included twice in router.py (fixed). Seen in results: PDF text sometimes misses spaces between lines ("KhanFull Stack"), Wikipedia chunks keep "[ 1 ]" citation markers → extraction clean-up later |
 | 2026-12-17 | M31 | Providers speaking the same API format → one SDK, swap base_url/key/model; retry (same provider, transient) vs fallback (next provider); never switch providers mid-stream; reasoning models need `reasoning_effort` + enough max_tokens | Groq retired llama-3.3-70b-versatile (Aug 2026) and Google shut down gemini-2.0-flash (Jun 2026) → model names live in .env; openai SDK 3.x uses httpx2 (Pydantic's fork) |

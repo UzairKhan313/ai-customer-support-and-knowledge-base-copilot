@@ -1,7 +1,9 @@
 """M33: question → retrieve chunks → ask the LLM with numbered sources → answer + citations."""
 
 import re
+import time
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -75,6 +77,28 @@ def _citation(number: int, chunk: RetrievedChunk) -> Citation:
     )
 
 
+async def retrieve_sources(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    question: str,
+    *,
+    top_k: int = ANSWER_TOP_K,
+    embedder: EmbeddingService | None = None,
+) -> list[RetrievedChunk]:
+    chunks = await dense_search(db, organization_id, question, top_k=top_k, embedder=embedder)
+    # Free the DB connection BEFORE the slow LLM call (seconds): reads only, nothing to save
+    await db.commit()
+    return chunks
+
+
+def finish_answer(raw_answer: str, chunks: list[RetrievedChunk]) -> tuple[str, list[Citation]]:
+    """Clean the model's text and map its [n] markers back to the sources."""
+    answer = normalize_citations(raw_answer).strip()
+    if NO_ANSWER.rstrip(".").lower() in answer.lower():
+        return answer, []  # "I don't know" cites nothing
+    return answer, [_citation(n, chunks[n - 1]) for n in cited_numbers(answer, len(chunks))]
+
+
 async def answer_question(
     db: AsyncSession,
     organization_id: uuid.UUID,
@@ -84,23 +108,15 @@ async def answer_question(
     llm: LLMService | None = None,
     embedder: EmbeddingService | None = None,
 ) -> AnswerResult:
-    """Raises LLMError if no LLM provider can answer."""
-    chunks = await dense_search(db, organization_id, question, top_k=top_k, embedder=embedder)
-    # Free the DB connection BEFORE the slow LLM call (seconds): reads only, nothing to save
-    await db.commit()
-
+    """Whole answer at once. Raises LLMError if no LLM provider can answer."""
+    chunks = await retrieve_sources(db, organization_id, question, top_k=top_k, embedder=embedder)
     if not chunks:
         # Empty knowledge base: no LLM call, no chance to make something up
         return AnswerResult(answer=NO_ANSWER, citations=[], provider=None, model=None)
 
     llm = llm or get_llm_service()
     response = await llm.complete(build_messages(question, chunks), temperature=0.1, max_tokens=800)
-    answer = normalize_citations(response.text)
-
-    if NO_ANSWER.rstrip(".").lower() in answer.lower():
-        citations: list[Citation] = []  # "I don't know" cites nothing
-    else:
-        citations = [_citation(n, chunks[n - 1]) for n in cited_numbers(answer, len(chunks))]
+    answer, citations = finish_answer(response.text, chunks)
     return AnswerResult(
         answer=answer,
         citations=citations,
@@ -110,3 +126,67 @@ async def answer_question(
         prompt_tokens=response.prompt_tokens,
         completion_tokens=response.completion_tokens,
     )
+
+
+class AnswerStream:
+    """
+    M35: the same answer, piece by piece.
+
+        stream = await start_answer_stream(db, org_id, question)
+        async for piece in stream.pieces():   # show each piece as it arrives
+            ...
+        result = stream.result()              # then: clean text + citations, to save
+
+    Raises LLMError while iterating if no provider can answer.
+    """
+
+    def __init__(self, question: str, chunks: list[RetrievedChunk], llm: LLMService) -> None:
+        self._question, self._chunks, self._llm = question, chunks, llm
+        self._parts: list[str] = []
+        self._provider: str | None = None
+        self._model: str | None = None
+        self._started = time.perf_counter()
+        self.first_token_ms: int | None = None  # how long the user waited for the first word
+
+    def _on_start(self, provider: str, model: str) -> None:
+        self._provider, self._model = provider, model
+
+    def _elapsed_ms(self) -> int:
+        return round((time.perf_counter() - self._started) * 1000)
+
+    async def pieces(self) -> AsyncIterator[str]:
+        if not self._chunks:
+            self._parts.append(NO_ANSWER)
+            yield NO_ANSWER  # no LLM call: same rule as answer_question
+            return
+        messages = build_messages(self._question, self._chunks)
+        async for piece in self._llm.stream(
+            messages, temperature=0.1, max_tokens=800, on_start=self._on_start
+        ):
+            if self.first_token_ms is None:
+                self.first_token_ms = self._elapsed_ms()
+            self._parts.append(piece)
+            yield piece
+
+    def result(self) -> AnswerResult:
+        answer, citations = finish_answer("".join(self._parts), self._chunks)
+        return AnswerResult(
+            answer=answer,
+            citations=citations,
+            provider=self._provider,
+            model=self._model,
+            latency_ms=self._elapsed_ms(),  # total time; streams report no token counts
+        )
+
+
+async def start_answer_stream(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    question: str,
+    *,
+    top_k: int = ANSWER_TOP_K,
+    llm: LLMService | None = None,
+    embedder: EmbeddingService | None = None,
+) -> AnswerStream:
+    chunks = await retrieve_sources(db, organization_id, question, top_k=top_k, embedder=embedder)
+    return AnswerStream(question, chunks, llm or get_llm_service())

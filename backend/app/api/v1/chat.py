@@ -1,12 +1,16 @@
 import logging
+from collections.abc import AsyncIterator
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.api.deps import CurrentOrg, CurrentUser
 from app.api.v1.conversations import get_own_conversation
 from app.core.database import DbSession
-from app.rag.answer import AnswerResult, answer_question
-from app.schemas.chat import AskRequest, AskResponse
+from app.models.conversation import Conversation
+from app.rag.answer import AnswerResult, answer_question, start_answer_stream
+from app.schemas.chat import AskRequest, AskResponse, CitationRead
 from app.schemas.conversation import ChatRequest, ChatResponse, MessageRead
 from app.services import conversation_service
 from app.services.llm import LLMError
@@ -49,6 +53,77 @@ async def chat(
         conversation_id=conversation.id,
         user_message=MessageRead.model_validate(user_message),
         assistant_message=MessageRead.model_validate(assistant_message),
+    )
+
+
+async def chat_conversation(
+    data: ChatRequest, org: CurrentOrg, user: CurrentUser, db: DbSession
+) -> Conversation | None:
+    """
+    Checked BEFORE streaming starts: once the first event is sent, the response status is
+    already 200, so a 404 raised inside the stream could never reach the client.
+    """
+    if data.conversation_id is None:
+        return None  # a new conversation is created in the stream
+    return await get_own_conversation(db, org, user, data.conversation_id)
+
+
+@router.post("/stream", response_class=EventSourceResponse)
+async def chat_stream(
+    data: ChatRequest,
+    org: CurrentOrg,
+    user: CurrentUser,
+    db: DbSession,
+    conversation: Annotated[Conversation | None, Depends(chat_conversation)],
+) -> AsyncIterator[ServerSentEvent]:
+    """
+    Like POST /chat, but the answer arrives word by word (Server-Sent Events):
+      start     {conversation_id, user_message_id}
+      token     {text}                      ← many times
+      citations [{number, document_title, page_number, snippet, ...}]
+      done      {message_id, content, provider, model, latency_ms, first_token_ms}
+      error     {message}                   ← instead of citations/done if the LLM fails
+    """
+    question = data.question.strip()
+    if conversation is None:
+        conversation = await conversation_service.create_conversation(
+            db, org.organization.id, user.id, title=question
+        )
+    user_message = await conversation_service.add_user_message(db, conversation, question)
+    await db.commit()
+    yield ServerSentEvent(
+        event="start",
+        data={"conversation_id": str(conversation.id), "user_message_id": str(user_message.id)},
+    )
+
+    try:
+        stream = await start_answer_stream(db, org.organization.id, question)
+        async for piece in stream.pieces():
+            yield ServerSentEvent(event="token", data={"text": piece})
+    except LLMError:
+        logger.exception("No LLM provider could answer")
+        # Too late for an HTTP error code: the stream has started, so it's an event
+        yield ServerSentEvent(event="error", data={"message": _UNAVAILABLE})
+        return
+
+    result = stream.result()
+    yield ServerSentEvent(
+        event="citations",
+        data=[CitationRead.model_validate(c).model_dump(mode="json") for c in result.citations],
+    )
+    assistant_message = await conversation_service.add_assistant_message(db, conversation, result)
+    await db.commit()
+    yield ServerSentEvent(
+        event="done",
+        data={
+            "message_id": str(assistant_message.id),
+            # The streamed text may contain 【1】: the client replaces it with this clean version
+            "content": result.answer,
+            "provider": result.provider,
+            "model": result.model,
+            "latency_ms": result.latency_ms,
+            "first_token_ms": stream.first_token_ms,
+        },
     )
 
 
