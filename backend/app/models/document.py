@@ -1,11 +1,12 @@
 import uuid
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, Enum, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.types import str_enum
 
 
 class DocumentSourceType(StrEnum):
@@ -21,16 +22,6 @@ class DocumentStatus(StrEnum):
     READY = "ready"  # searchable
     FAILED = "failed"  # see `error`
     DUPLICATE = "duplicate"  # same content as another document in this org (M26)
-
-
-def _str_enum(enum_class: type[StrEnum]) -> Enum:
-    """Store a StrEnum as VARCHAR(20) with its lowercase value (same approach as roles)."""
-    return Enum(
-        enum_class,
-        native_enum=False,
-        length=20,
-        values_callable=lambda enum: [member.value for member in enum],
-    )
 
 
 class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -57,9 +48,9 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     title: Mapped[str] = mapped_column(String(500))
-    source_type: Mapped[DocumentSourceType] = mapped_column(_str_enum(DocumentSourceType))
+    source_type: Mapped[DocumentSourceType] = mapped_column(str_enum(DocumentSourceType))
     status: Mapped[DocumentStatus] = mapped_column(
-        _str_enum(DocumentStatus), default=DocumentStatus.PENDING, index=True
+        str_enum(DocumentStatus), default=DocumentStatus.PENDING, index=True
     )
 
     # Files (pdf/docx/txt)

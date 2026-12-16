@@ -37,6 +37,9 @@ class AnswerResult:
     citations: list[Citation]
     provider: str | None  # None when no LLM call was needed
     model: str | None
+    latency_ms: int | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 def normalize_citations(answer: str) -> str:
@@ -99,5 +102,11 @@ async def answer_question(
     else:
         citations = [_citation(n, chunks[n - 1]) for n in cited_numbers(answer, len(chunks))]
     return AnswerResult(
-        answer=answer, citations=citations, provider=response.provider, model=response.model
+        answer=answer,
+        citations=citations,
+        provider=response.provider,
+        model=response.model,
+        latency_ms=response.latency_ms,
+        prompt_tokens=response.prompt_tokens,
+        completion_tokens=response.completion_tokens,
     )

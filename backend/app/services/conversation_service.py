@@ -1,0 +1,119 @@
+"""M34: chat history — conversations and their messages."""
+
+import dataclasses
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.conversation import Conversation, ConversationChannel, Message, MessageRole
+from app.rag.answer import AnswerResult
+
+TITLE_MAX_CHARS = 80
+
+
+def make_title(question: str) -> str:
+    """First question → conversation title: one line, at most 80 characters, cut at a word."""
+    title = " ".join(question.split())  # collapse newlines / repeated spaces
+    if len(title) <= TITLE_MAX_CHARS:
+        return title or "New conversation"
+    return title[:TITLE_MAX_CHARS].rsplit(" ", 1)[0] + "…"
+
+
+async def create_conversation(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    title: str | None = None,
+    channel: ConversationChannel = ConversationChannel.DASHBOARD,
+) -> Conversation:
+    conversation = Conversation(
+        organization_id=organization_id,
+        user_id=user_id,
+        channel=channel,
+        title=make_title(title or ""),
+    )
+    db.add(conversation)
+    await db.flush()  # id available, committed together with the first message
+    return conversation
+
+
+async def list_conversations(
+    db: AsyncSession, organization_id: uuid.UUID, user_id: uuid.UUID, limit: int, offset: int
+) -> list[Conversation]:
+    """The user's own dashboard conversations in this org, most recent activity first."""
+    result = await db.execute(
+        select(Conversation)
+        .where(Conversation.organization_id == organization_id, Conversation.user_id == user_id)
+        .order_by(Conversation.last_message_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(result.scalars().all())
+
+
+async def get_conversation(
+    db: AsyncSession, organization_id: uuid.UUID, user_id: uuid.UUID, conversation_id: uuid.UUID
+) -> Conversation | None:
+    # Org AND owner: someone else's conversation must look like it doesn't exist (404)
+    result = await db.execute(
+        select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.organization_id == organization_id,
+            Conversation.user_id == user_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def list_messages(db: AsyncSession, conversation: Conversation) -> list[Message]:
+    result = await db.execute(
+        select(Message)
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.created_at, Message.id)
+    )
+    return list(result.scalars().all())
+
+
+async def add_user_message(db: AsyncSession, conversation: Conversation, question: str) -> Message:
+    message = Message(
+        conversation_id=conversation.id,
+        organization_id=conversation.organization_id,
+        role=MessageRole.USER,
+        content=question,
+        citations=[],
+    )
+    db.add(message)
+    conversation.last_message_at = datetime.now(UTC)
+    await db.flush()
+    return message
+
+
+async def add_assistant_message(
+    db: AsyncSession, conversation: Conversation, result: AnswerResult
+) -> Message:
+    message = Message(
+        conversation_id=conversation.id,
+        organization_id=conversation.organization_id,
+        role=MessageRole.ASSISTANT,
+        content=result.answer,
+        # JSON-safe snapshot (UUIDs as strings) of exactly what the user was shown
+        citations=[
+            {
+                **dataclasses.asdict(citation),
+                "chunk_id": str(citation.chunk_id),
+                "document_id": str(citation.document_id),
+            }
+            for citation in result.citations
+        ],
+        provider=result.provider,
+        model=result.model,
+        latency_ms=result.latency_ms,
+        prompt_tokens=result.prompt_tokens,
+        completion_tokens=result.completion_tokens,
+    )
+    db.add(message)
+    conversation.last_message_at = datetime.now(UTC)
+    await db.flush()
+    return message
