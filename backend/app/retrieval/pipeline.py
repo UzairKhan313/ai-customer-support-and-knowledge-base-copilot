@@ -55,6 +55,8 @@ class RetrievalResult:
     search_query: str  # after rewriting: what was searched, and what the LLM answers
     chunks: list[RetrievedChunk]  # the context, best first
     timings_ms: dict[str, int] = field(default_factory=dict)  # per stage (logged in M42)
+    config: PipelineConfig = field(default_factory=PipelineConfig)  # the stages that ran
+    candidates: list[RetrievedChunk] = field(default_factory=list)  # search order, pre-rerank
 
 
 def build_context(chunks: Sequence[RetrievedChunk], max_chars: int) -> list[RetrievedChunk]:
@@ -121,6 +123,7 @@ async def retrieve(
     else:
         chunks = await dense_search(db, organization_id, query, top_k=wanted, embedder=embedder)
     lap("search", started)
+    candidates = chunks
 
     # 3. Rerank the candidates down to top_k
     if config.use_rerank and chunks:
@@ -133,4 +136,4 @@ async def retrieve(
 
     # 4. What actually goes into the prompt
     context = build_context(chunks, config.max_context_chars)
-    return RetrievalResult(question, query, context, timings)
+    return RetrievalResult(question, query, context, timings, config, candidates)

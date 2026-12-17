@@ -6,8 +6,10 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.api.deps import CurrentOrg, CurrentUser
 from app.core.database import DbSession
 from app.models.conversation import Conversation, Message
+from app.models.retrieval_log import RetrievalLog
 from app.schemas.conversation import ConversationCreate, ConversationRead, MessageRead
-from app.services import conversation_service
+from app.schemas.retrieval_log import RetrievalLogRead
+from app.services import conversation_service, retrieval_log_service
 
 router = APIRouter(tags=["conversations"])
 
@@ -54,3 +56,19 @@ async def list_messages(
 ) -> list[Message]:
     conversation = await get_own_conversation(db, org, user, conversation_id)
     return await conversation_service.list_messages(db, conversation)
+
+
+@router.get("/{conversation_id}/messages/{message_id}/retrieval", response_model=RetrievalLogRead)
+async def get_retrieval_log(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    org: CurrentOrg,
+    user: CurrentUser,
+    db: DbSession,
+) -> RetrievalLog:
+    """What retrieval did for one answer: the Debug panel of the dashboard chat (M42)."""
+    conversation = await get_own_conversation(db, org, user, conversation_id)
+    log = await retrieval_log_service.get_for_message(db, conversation.id, message_id)
+    if log is None:  # e.g. answers given before M42, or a user message's id
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No retrieval log")
+    return log

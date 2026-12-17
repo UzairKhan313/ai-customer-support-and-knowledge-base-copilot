@@ -46,6 +46,8 @@ class AnswerResult:
     latency_ms: int | None = None
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    # What was searched and found (M42 logs it); None for answers built without retrieval
+    retrieval: RetrievalResult | None = None
 
 
 def normalize_citations(answer: str) -> str:
@@ -124,7 +126,9 @@ async def answer_question(
     chunks = retrieval.chunks
     if not chunks:
         # Empty knowledge base: no LLM call, no chance to make something up
-        return AnswerResult(answer=NO_ANSWER, citations=[], provider=None, model=None)
+        return AnswerResult(
+            answer=NO_ANSWER, citations=[], provider=None, model=None, retrieval=retrieval
+        )
 
     llm = llm or get_llm_service()
     # The standalone question: a follow-up like "what about laptops?" means nothing alone
@@ -139,6 +143,7 @@ async def answer_question(
         latency_ms=response.latency_ms,
         prompt_tokens=response.prompt_tokens,
         completion_tokens=response.completion_tokens,
+        retrieval=retrieval,
     )
 
 
@@ -154,8 +159,15 @@ class AnswerStream:
     Raises LLMError while iterating if no provider can answer.
     """
 
-    def __init__(self, question: str, chunks: list[RetrievedChunk], llm: LLMService) -> None:
+    def __init__(
+        self,
+        question: str,
+        chunks: list[RetrievedChunk],
+        llm: LLMService,
+        retrieval: RetrievalResult | None = None,
+    ) -> None:
         self._question, self._chunks, self._llm = question, chunks, llm
+        self._retrieval = retrieval
         self._parts: list[str] = []
         self._provider: str | None = None
         self._model: str | None = None
@@ -190,6 +202,7 @@ class AnswerStream:
             provider=self._provider,
             model=self._model,
             latency_ms=self._elapsed_ms(),  # total time; streams report no token counts
+            retrieval=self._retrieval,
         )
 
 
@@ -206,4 +219,6 @@ async def start_answer_stream(
     retrieval = await retrieve_sources(
         db, organization_id, question, history, config=config, llm=llm, embedder=embedder
     )
-    return AnswerStream(retrieval.search_query, retrieval.chunks, llm or get_llm_service())
+    return AnswerStream(
+        retrieval.search_query, retrieval.chunks, llm or get_llm_service(), retrieval
+    )

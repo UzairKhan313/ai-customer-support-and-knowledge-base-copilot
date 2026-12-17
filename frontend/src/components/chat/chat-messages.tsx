@@ -1,8 +1,16 @@
 "use client";
 
-import { AlertCircleIcon, CheckIcon, CopyIcon, RotateCwIcon, SearchXIcon, SparklesIcon } from "lucide-react";
+import {
+  AlertCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  RotateCwIcon,
+  ScanSearchIcon,
+  SearchXIcon,
+  SparklesIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { SourceList } from "@/components/chat/source-list";
@@ -27,6 +35,8 @@ type AssistantMessageProps = {
   meta?: string | null; // e.g. "Answered in 0.6 s"
   error?: string | null;
   onRetry?: () => void;
+  /** The retrieval trace (M42), shown under the answer when "Retrieval" is pressed. */
+  debug?: ReactNode;
 };
 
 export function AssistantMessage({
@@ -36,9 +46,11 @@ export function AssistantMessage({
   meta,
   error,
   onRetry,
+  debug,
 }: AssistantMessageProps) {
   const idPrefix = useId();
   const [openSource, setOpenSource] = useState<number | null>(null);
+  const [debugOpen, setDebugOpen] = useState(false);
   const streaming = status === "streaming";
 
   // Pressing a marker in the text opens that source and brings its row into view
@@ -102,11 +114,23 @@ export function AssistantMessage({
         )}
 
         {status === "done" && text && (
-          <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
             <CopyButton text={text} />
-            {meta && <span>{meta}</span>}
+            {debug && (
+              <Button
+                variant="ghost"
+                size="xs"
+                onPress={() => setDebugOpen((open) => !open)}
+                aria-expanded={debugOpen}
+                className="text-muted-foreground"
+              >
+                <ScanSearchIcon /> Retrieval
+              </Button>
+            )}
+            {meta && <span className="ml-2">{meta}</span>}
           </div>
         )}
+        {debugOpen && debug}
       </div>
     </article>
   );

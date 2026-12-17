@@ -1,7 +1,7 @@
 "use client";
 
 import { SquarePenIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { AssistantMessage, UserMessage } from "@/components/chat/chat-messages";
 import { ChatComposer } from "@/components/chat/chat-composer";
@@ -29,6 +29,8 @@ export type ChatViewProps = {
   documentTitles: string[];
   onSend: (question: string) => void;
   onStop: () => void;
+  /** The retrieval trace of a saved answer (M42 Debug panel). */
+  renderDebug?: (messageId: string) => ReactNode;
 };
 
 /** Everything on screen, from props only (the data lives in ChatWorkspace). */
@@ -83,6 +85,7 @@ export function ChatView(props: ChatViewProps) {
                     text={message.content}
                     citations={message.citations}
                     meta={answerMeta(message)}
+                    debug={props.renderDebug?.(message.id)}
                   />
                 ),
               )}

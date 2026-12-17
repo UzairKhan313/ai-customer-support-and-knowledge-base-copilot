@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { ChatView } from "@/components/chat/chat-view";
+import { RetrievalDebug } from "@/components/chat/retrieval-trace";
 import { useCurrentOrg } from "@/components/org/org-provider";
 import { useChatStream } from "@/hooks/use-chat-stream";
 import { useConversations, useMessages } from "@/hooks/use-conversations";
@@ -48,6 +49,13 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
       documentTitles={(documents.data ?? []).filter((d) => d.status === "ready").map((d) => d.title)}
       onSend={(question) => void send(question, conversationId)}
       onStop={stop}
+      renderDebug={
+        conversationId
+          ? (messageId) => (
+              <RetrievalDebug orgId={currentOrg.id} conversationId={conversationId} messageId={messageId} />
+            )
+          : undefined
+      }
     />
   );
 }

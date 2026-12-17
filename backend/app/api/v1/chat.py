@@ -1,4 +1,5 @@
 import logging
+import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -13,7 +14,7 @@ from app.models.conversation import Conversation
 from app.rag.answer import AnswerResult, answer_question, start_answer_stream
 from app.schemas.chat import AskRequest, AskResponse, CitationRead
 from app.schemas.conversation import ChatRequest, ChatResponse, MessageRead
-from app.services import conversation_service
+from app.services import conversation_service, retrieval_log_service
 from app.services.llm import LLMError
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,26 @@ router = APIRouter(tags=["chat"])
 
 
 _UNAVAILABLE = "The assistant is unavailable right now, please try again in a minute"
+
+
+async def log_retrieval(
+    db: DbSession,
+    organization_id: uuid.UUID,
+    result: AnswerResult,
+    *,
+    conversation_id: uuid.UUID | None = None,
+    message_id: uuid.UUID | None = None,
+) -> None:
+    """M42: one retrieval log per answer, committed together with the answer."""
+    if result.retrieval is not None:
+        await retrieval_log_service.record(
+            db,
+            organization_id,
+            result.retrieval,
+            conversation_id=conversation_id,
+            message_id=message_id,
+            answer_ms=result.latency_ms,
+        )
 
 
 @router.post("", response_model=ChatResponse)
@@ -52,6 +73,13 @@ async def chat(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE) from None
 
     assistant_message = await conversation_service.add_assistant_message(db, conversation, result)
+    await log_retrieval(
+        db,
+        org.organization.id,
+        result,
+        conversation_id=conversation.id,
+        message_id=assistant_message.id,
+    )
     await db.commit()
     await db.refresh(user_message)
     await db.refresh(assistant_message)
@@ -124,6 +152,13 @@ async def chat_stream(
         data=[CitationRead.model_validate(c).model_dump(mode="json") for c in result.citations],
     )
     assistant_message = await conversation_service.add_assistant_message(db, conversation, result)
+    await log_retrieval(
+        db,
+        org.organization.id,
+        result,
+        conversation_id=conversation.id,
+        message_id=assistant_message.id,
+    )
     await db.commit()
     yield ServerSentEvent(
         event="done",
@@ -143,7 +178,10 @@ async def chat_stream(
 async def ask(data: AskRequest, org: CurrentOrg, db: DbSession) -> AnswerResult:
     """One-off question, nothing saved (quick tests, evaluation in M5x). Non-streaming."""
     try:
-        return await answer_question(db, org.organization.id, data.question.strip())
+        result = await answer_question(db, org.organization.id, data.question.strip())
     except LLMError:
         logger.exception("No LLM provider could answer")  # details in logs, not in the response
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE) from None
+    await log_retrieval(db, org.organization.id, result)  # no conversation: one-off question
+    await db.commit()
+    return result

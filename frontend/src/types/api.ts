@@ -113,6 +113,41 @@ export type ChatMessage = {
   created_at: string;
 };
 
+/** One chunk in a retrieval log (M42): a snapshot, the chunk itself may be gone. */
+export type LoggedChunk = {
+  rank: number;
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  page_number: number | null;
+  heading: string | null;
+  score: number;
+  snippet: string;
+  search_rank: number | null; // final results only: position before reranking
+};
+
+/** What the retrieval pipeline did for one answer (M42 Debug panel). */
+export type RetrievalLog = {
+  id: string;
+  message_id: string | null;
+  question: string;
+  search_query: string;
+  rewritten: boolean;
+  config: {
+    use_rewrite: boolean;
+    use_keyword: boolean;
+    use_rerank: boolean;
+    top_k: number;
+    candidates: number;
+    max_context_chars: number;
+  };
+  results: LoggedChunk[];
+  candidates: LoggedChunk[];
+  timings_ms: Partial<Record<"rewrite" | "search" | "rerank", number>>;
+  answer_ms: number | null;
+  created_at: string;
+};
+
 /** Events of POST /chat/stream (M35), in order: start, token…, citations, done (or error). */
 export type ChatStreamEvent =
   | { event: "start"; data: { conversation_id: string; user_message_id: string } }
