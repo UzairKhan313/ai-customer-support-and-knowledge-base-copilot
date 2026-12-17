@@ -9,7 +9,7 @@ from app.models.conversation import Conversation, Message
 from app.models.retrieval_log import RetrievalLog
 from app.schemas.conversation import ConversationCreate, ConversationRead, MessageRead
 from app.schemas.retrieval_log import RetrievalLogRead
-from app.services import conversation_service, retrieval_log_service
+from app.services import assistant_service, conversation_service, retrieval_log_service
 
 router = APIRouter(tags=["conversations"])
 
@@ -29,8 +29,13 @@ async def get_own_conversation(
 async def create_conversation(
     data: ConversationCreate, org: CurrentOrg, user: CurrentUser, db: DbSession
 ) -> Conversation:
+    assistant = await assistant_service.assistant_for_chat(
+        db, org.organization.id, requested_id=data.assistant_id
+    )
+    if assistant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assistant not found")
     conversation = await conversation_service.create_conversation(
-        db, org.organization.id, user.id, data.title
+        db, org.organization.id, user.id, data.title, assistant_id=assistant.id
     )
     await db.commit()
     await db.refresh(conversation)

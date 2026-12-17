@@ -10,11 +10,12 @@ from app.api.deps import CurrentOrg, CurrentUser
 from app.api.v1.conversations import get_own_conversation
 from app.core.config import settings
 from app.core.database import DbSession
+from app.models.assistant import Assistant
 from app.models.conversation import Conversation
 from app.rag.answer import AnswerResult, answer_question, start_answer_stream
 from app.schemas.chat import AskRequest, AskResponse, CitationRead
 from app.schemas.conversation import ChatRequest, ChatResponse, MessageRead
-from app.services import conversation_service, retrieval_log_service
+from app.services import assistant_service, conversation_service, retrieval_log_service
 from app.services.llm import LLMError
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,21 @@ async def log_retrieval(
         )
 
 
+async def resolve_assistant(
+    db: DbSession,
+    org: CurrentOrg,
+    conversation: Conversation | None,
+    requested_id: uuid.UUID | None,
+) -> Assistant:
+    """Who answers (M43); 404 if the requested assistant isn't one of this organization's."""
+    assistant = await assistant_service.assistant_for_chat(
+        db, org.organization.id, conversation=conversation, requested_id=requested_id
+    )
+    if assistant is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Assistant not found")
+    return assistant
+
+
 @router.post("", response_model=ChatResponse)
 async def chat(
     data: ChatRequest, org: CurrentOrg, user: CurrentUser, db: DbSession
@@ -54,12 +70,14 @@ async def chat(
     history = []
     if data.conversation_id:
         conversation = await get_own_conversation(db, org, user, data.conversation_id)
+        assistant = await resolve_assistant(db, org, conversation, None)
         history = await conversation_service.recent_history(
             db, conversation, settings.rewrite_history_messages
         )
     else:
+        assistant = await resolve_assistant(db, org, None, data.assistant_id)
         conversation = await conversation_service.create_conversation(
-            db, org.organization.id, user.id, title=question
+            db, org.organization.id, user.id, title=question, assistant_id=assistant.id
         )
     # Save the question FIRST: if the LLM fails, the user still sees what they asked
     user_message = await conversation_service.add_user_message(db, conversation, question)
@@ -67,7 +85,13 @@ async def chat(
 
     try:
         # Full pipeline (M41); the user's own wording is what gets saved
-        result = await answer_question(db, org.organization.id, question, history)
+        result = await answer_question(
+            db,
+            org.organization.id,
+            question,
+            history,
+            persona=assistant_service.persona(assistant),
+        )
     except LLMError:
         logger.exception("No LLM provider could answer")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE) from None
@@ -102,6 +126,17 @@ async def chat_conversation(
     return await get_own_conversation(db, org, user, data.conversation_id)
 
 
+async def chat_assistant(
+    data: ChatRequest,
+    org: CurrentOrg,
+    db: DbSession,
+    conversation: Annotated[Conversation | None, Depends(chat_conversation)],
+) -> Assistant:
+    """Also checked before streaming, for the same reason (404 for an unknown assistant)."""
+    requested_id = data.assistant_id if conversation is None else None
+    return await resolve_assistant(db, org, conversation, requested_id)
+
+
 @router.post("/stream", response_class=EventSourceResponse)
 async def chat_stream(
     data: ChatRequest,
@@ -109,6 +144,7 @@ async def chat_stream(
     user: CurrentUser,
     db: DbSession,
     conversation: Annotated[Conversation | None, Depends(chat_conversation)],
+    assistant: Annotated[Assistant, Depends(chat_assistant)],
 ) -> AsyncIterator[ServerSentEvent]:
     """
     Like POST /chat, but the answer arrives word by word (Server-Sent Events):
@@ -122,7 +158,7 @@ async def chat_stream(
     history = []
     if conversation is None:
         conversation = await conversation_service.create_conversation(
-            db, org.organization.id, user.id, title=question
+            db, org.organization.id, user.id, title=question, assistant_id=assistant.id
         )
     else:
         history = await conversation_service.recent_history(
@@ -137,7 +173,13 @@ async def chat_stream(
 
     try:
         # After "start" (the UI already shows the question sent): rewrite → search → rerank
-        stream = await start_answer_stream(db, org.organization.id, question, history)
+        stream = await start_answer_stream(
+            db,
+            org.organization.id,
+            question,
+            history,
+            persona=assistant_service.persona(assistant),
+        )
         async for piece in stream.pieces():
             yield ServerSentEvent(event="token", data={"text": piece})
     except LLMError:
@@ -177,8 +219,14 @@ async def chat_stream(
 @router.post("/ask", response_model=AskResponse)
 async def ask(data: AskRequest, org: CurrentOrg, db: DbSession) -> AnswerResult:
     """One-off question, nothing saved (quick tests, evaluation in M5x). Non-streaming."""
+    assistant = await resolve_assistant(db, org, None, data.assistant_id)
     try:
-        result = await answer_question(db, org.organization.id, data.question.strip())
+        result = await answer_question(
+            db,
+            org.organization.id,
+            data.question.strip(),
+            persona=assistant_service.persona(assistant),
+        )
     except LLMError:
         logger.exception("No LLM provider could answer")  # details in logs, not in the response
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE) from None

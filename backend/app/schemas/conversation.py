@@ -9,6 +9,7 @@ from app.schemas.chat import CitationRead
 
 class ConversationCreate(BaseModel):
     title: str | None = Field(default=None, max_length=200)
+    assistant_id: uuid.UUID | None = None  # None → the organization's default assistant
 
 
 class ConversationRead(BaseModel):
@@ -17,6 +18,7 @@ class ConversationRead(BaseModel):
     id: uuid.UUID
     title: str
     channel: ConversationChannel
+    assistant_id: uuid.UUID | None
     created_at: datetime
     last_message_at: datetime
 
@@ -37,6 +39,9 @@ class MessageRead(BaseModel):
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: uuid.UUID | None = None  # None → start a new conversation
+    # Who answers a NEW conversation (None → the default). An existing conversation
+    # always keeps its own assistant, so this is ignored then.
+    assistant_id: uuid.UUID | None = None
 
 
 class ChatResponse(BaseModel):

@@ -35,6 +35,11 @@ class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     channel: Mapped[ConversationChannel] = mapped_column(
         str_enum(ConversationChannel), default=ConversationChannel.DASHBOARD
     )
+    # Who answers in this conversation (M43). NULL only if that assistant was deleted:
+    # the conversation stays readable and the default assistant takes over
+    assistant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("assistants.id", ondelete="SET NULL"), index=True
+    )
     title: Mapped[str] = mapped_column(String(200))  # first question, shortened
     # Sorts the conversation list (most recent activity first)
     last_message_at: Mapped[datetime] = mapped_column(

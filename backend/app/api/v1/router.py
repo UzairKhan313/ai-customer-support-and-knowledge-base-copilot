@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    assistants,
     auth,
     chat,
     conversations,
@@ -22,6 +23,7 @@ api_router.include_router(team.accept_router, prefix="/invitations")
 api_router.include_router(documents.router, prefix="/documents")
 api_router.include_router(search.router, prefix="/search")
 api_router.include_router(chat.router, prefix="/chat")
+api_router.include_router(assistants.router, prefix="/assistants")
 
 api_router.include_router(conversations.router, prefix="/conversations")
 

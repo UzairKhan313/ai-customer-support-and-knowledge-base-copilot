@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.rag.prompts import NO_ANSWER, build_messages
+from app.rag.prompts import NO_ANSWER, Persona, build_messages
 from app.retrieval.dense import RetrievedChunk
 from app.retrieval.pipeline import PipelineConfig, RetrievalResult, retrieve
 from app.retrieval.rewriter import HistoryMessage
@@ -115,6 +115,7 @@ async def answer_question(
     question: str,
     history: Sequence[HistoryMessage] = (),
     *,
+    persona: Persona | None = None,
     config: PipelineConfig | None = None,
     llm: LLMService | None = None,
     embedder: EmbeddingService | None = None,
@@ -132,7 +133,7 @@ async def answer_question(
 
     llm = llm or get_llm_service()
     # The standalone question: a follow-up like "what about laptops?" means nothing alone
-    messages = build_messages(retrieval.search_query, chunks)
+    messages = build_messages(retrieval.search_query, chunks, persona)
     response = await llm.complete(messages, temperature=0.1, max_tokens=800)
     answer, citations = finish_answer(response.text, chunks)
     return AnswerResult(
@@ -165,9 +166,10 @@ class AnswerStream:
         chunks: list[RetrievedChunk],
         llm: LLMService,
         retrieval: RetrievalResult | None = None,
+        persona: Persona | None = None,
     ) -> None:
         self._question, self._chunks, self._llm = question, chunks, llm
-        self._retrieval = retrieval
+        self._retrieval, self._persona = retrieval, persona
         self._parts: list[str] = []
         self._provider: str | None = None
         self._model: str | None = None
@@ -185,7 +187,7 @@ class AnswerStream:
             self._parts.append(NO_ANSWER)
             yield NO_ANSWER  # no LLM call: same rule as answer_question
             return
-        messages = build_messages(self._question, self._chunks)
+        messages = build_messages(self._question, self._chunks, self._persona)
         async for piece in self._llm.stream(
             messages, temperature=0.1, max_tokens=800, on_start=self._on_start
         ):
@@ -212,6 +214,7 @@ async def start_answer_stream(
     question: str,
     history: Sequence[HistoryMessage] = (),
     *,
+    persona: Persona | None = None,
     config: PipelineConfig | None = None,
     llm: LLMService | None = None,
     embedder: EmbeddingService | None = None,
@@ -220,5 +223,5 @@ async def start_answer_stream(
         db, organization_id, question, history, config=config, llm=llm, embedder=embedder
     )
     return AnswerStream(
-        retrieval.search_query, retrieval.chunks, llm or get_llm_service(), retrieval
+        retrieval.search_query, retrieval.chunks, llm or get_llm_service(), retrieval, persona
     )

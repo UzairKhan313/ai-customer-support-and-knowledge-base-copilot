@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
+    assistant_id: uuid.UUID | None = None  # None → the organization's default assistant
 
 
 class CitationRead(BaseModel):

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.membership import MemberRole, Membership
 from app.models.organization import Organization
+from app.services.assistant_service import add_default_assistant
 from app.utils.slug import unique_slug
 
 
@@ -19,7 +20,7 @@ async def add_organization(db: AsyncSession, owner_id: uuid.UUID, name: str) -> 
     await db.flush()  # send the INSERT now so organization.id exists
 
     db.add(Membership(user_id=owner_id, organization_id=organization.id, role=MemberRole.OWNER))
-    await db.flush()
+    await add_default_assistant(db, organization.id)  # chat works right away (M43)
     return organization
 
 

@@ -1,4 +1,5 @@
 # Import every model here so Alembic (and Base.metadata) can see it.
+from app.models.assistant import Assistant, AssistantAvatar, AssistantTone
 from app.models.chunk import DocumentChunk
 from app.models.conversation import Conversation, ConversationChannel, Message, MessageRole
 from app.models.document import Document, DocumentSourceType, DocumentStatus
@@ -10,6 +11,9 @@ from app.models.retrieval_log import RetrievalLog
 from app.models.user import User
 
 __all__ = [
+    "Assistant",
+    "AssistantAvatar",
+    "AssistantTone",
     "Invitation",
     "MemberRole",
     "Membership",

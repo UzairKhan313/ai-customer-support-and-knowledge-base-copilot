@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M42 · Retrieval Logging
+**Current module:** M44 · Assistant Settings UI
 **Last updated:** 2026-12-18
 
 ---
@@ -73,12 +73,14 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M39 | Cross-Encoder Reranking | ✅ | 2026-12-18 | `retrieval/reranker.py`: local cross-encoder via FastEmbed (`Xenova/ms-marco-MiniLM-L-6-v2`, 80 MB; `BAAI/bge-reranker-base` switchable by env), reads heading + chunk with the question, reorders the 20 hybrid candidates to top_k, score = sigmoid → 0–1 relevance; `rerank_enabled` flag; warmed at API startup; `mode: "reranked"` on `POST /search`; `scripts/rerank_check.py` compares models; 8 tests |
 | M40 | Query Rewriting | ✅ | 2026-12-18 | `retrieval/rewriter.py`: from the 2nd message on, the LLM turns the follow-up + last 6 messages (≤500 chars each, citation markers removed) into a standalone question, which is searched AND answered; the user's own wording is saved; falls back to the original on LLM failure / empty / overlong reply; `rewrite_enabled` flag (off by default in tests); `conversation_service.recent_history`; used by `POST /chat` and `/chat/stream`; 13 tests |
 | M41 | Full Retrieval Pipeline | ✅ | 2026-12-18 | `retrieval/pipeline.py`: rewrite → hybrid (or dense) → rerank (20 candidates → top 5) → context builder (drops repeated text, ≤12k chars); `PipelineConfig` (use_rewrite / use_keyword / use_rerank / top_k, `from_settings()` + overrides for experiments); per-stage timings; `POST /chat`, `/chat/stream` and `/chat/ask` answer the standalone question from the pipeline; rewriter/reranker off by default in tests; 11 tests |
-| M42 | Retrieval Logging | 🟡 | | `retrieval_logs` table (migration `eade841a4328`): question, rewritten query, config, final chunks (score + rank before reranking), all search candidates, per-stage timings + answer time; written with every answer (`/chat`, `/chat/stream`, `/chat/ask`); `GET /conversations/{id}/messages/{id}/retrieval`; dashboard chat "Retrieval" panel (query rewrite, time bar, stages, what the model read, reranker movement); 8 tests. Waiting for live check |
+| M42 | Retrieval Logging | ✅ | 2026-12-18 | `retrieval_logs` table (migration `eade841a4328`): question, rewritten query, config, final chunks (score + rank before reranking), all search candidates, per-stage timings + answer time; written with every answer (`/chat`, `/chat/stream`, `/chat/ask`); `GET /conversations/{id}/messages/{id}/retrieval`; dashboard chat "Retrieval" panel (query rewrite, time bar, stages, what the model read, reranker movement); 8 tests |
+
+> 🏁 **Phase 4 complete — 2026-12-18**
 
 ## Phase 5 — Assistant & Embeddable Widget
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M43 | Assistant Model & API | ⬜ | | |
+| M43 | Assistant Model & API | ✅ | 2026-12-18 | `assistants` table (migration `ee2405229629`: name, tone friendly/professional/concise/formal, company instructions, welcome message, theme colour, preset avatar; one default per org via partial unique index; existing orgs backfilled); default "Copilot" created with every org; `/assistants` CRUD (members read, admin+ write, default can't be deleted → 409); `conversations.assistant_id` (kept per conversation, default takes over if deleted); prompt = our rules first + tone + fenced company instructions; `assistant_id` on `/chat`, `/chat/stream`, `/chat/ask`; 28 tests |
 | M44 | Assistant Settings UI | ⬜ | | |
 | M45 | Public API Keys | ⬜ | | |
 | M46 | Public Chat API & Rate Limiting | ⬜ | | |

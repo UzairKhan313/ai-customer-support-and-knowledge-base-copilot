@@ -28,11 +28,13 @@ async def create_conversation(
     user_id: uuid.UUID | None,
     title: str | None = None,
     channel: ConversationChannel = ConversationChannel.DASHBOARD,
+    assistant_id: uuid.UUID | None = None,
 ) -> Conversation:
     conversation = Conversation(
         organization_id=organization_id,
         user_id=user_id,
         channel=channel,
+        assistant_id=assistant_id,
         title=make_title(title or ""),
     )
     db.add(conversation)
