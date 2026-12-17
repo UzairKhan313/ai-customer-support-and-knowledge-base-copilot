@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M39 · Cross-Encoder Reranking
+**Current module:** M40 · Query Rewriting
 **Last updated:** 2026-12-18
 
 ---
@@ -70,7 +70,7 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M36 | Chat UI (Dashboard) | ✅ | 2026-12-18 | 🏁 MVP milestone. `/chat` + `/chat/[conversationId]`: streaming answers (SSE via `fetch` + `lib/sse.ts`), Markdown with numbered citation markers linked to an expandable source list, conversation rail grouped by date, starter questions from ready documents, Stop / Retry / Copy, "I don't know" state; API warms the embedding model at startup |
 | M37 | Keyword Search | ✅ | 2026-12-18 | Matches ANY query word (OR, not plainto_tsquery AND); ranked by IDF (rare words such as product codes first) instead of ts_rank_cd; `mode: "keyword"` on `POST /search`; 11 tests |
 | M38 | Hybrid Search with RRF | ✅ | 2026-12-18 | `retrieval/fusion.py` (RRF, k=60: ranks only, since cosine and IDF scores are on different scales) + `retrieval/hybrid.py` (20 candidates per search; question embedding runs in a thread alongside the keyword query, because one DB session runs one query at a time); `dense_search_by_vector` split out; `mode: "hybrid"` on `POST /search`; 11 tests |
-| M39 | Cross-Encoder Reranking | ⬜ | | |
+| M39 | Cross-Encoder Reranking | ✅ | 2026-12-18 | `retrieval/reranker.py`: local cross-encoder via FastEmbed (`Xenova/ms-marco-MiniLM-L-6-v2`, 80 MB; `BAAI/bge-reranker-base` switchable by env), reads heading + chunk with the question, reorders the 20 hybrid candidates to top_k, score = sigmoid → 0–1 relevance; `rerank_enabled` flag; warmed at API startup; `mode: "reranked"` on `POST /search`; `scripts/rerank_check.py` compares models; 8 tests |
 | M40 | Query Rewriting | ⬜ | | |
 | M41 | Full Retrieval Pipeline | ⬜ | | |
 | M42 | Retrieval Logging | ⬜ | | |

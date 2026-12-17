@@ -9,6 +9,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine
 from app.core.queue import close_queue, init_queue
+from app.retrieval.reranker import get_reranker_service
 from app.services.embeddings import get_embedding_service
 from app.services.storage_service import storage
 
@@ -62,6 +63,11 @@ async def lifespan(app: FastAPI):
         await run_in_threadpool(get_embedding_service().warm_up)
     except Exception:
         logger.warning("Embedding model not loaded at startup; it will load on first use.")
+    if settings.rerank_enabled:
+        try:
+            await run_in_threadpool(get_reranker_service().warm_up)
+        except Exception:
+            logger.warning("Reranker model not loaded at startup; it will load on first use.")
     yield
     # Shutdown
     await close_queue()

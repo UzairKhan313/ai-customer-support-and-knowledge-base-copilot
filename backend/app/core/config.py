@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     # BGE's recommended instruction for short search queries (compare with/without in M56)
     embedding_query_instruction: str = "Represent this sentence for searching relevant passages: "
 
+    # Reranking (M39): a local cross-encoder reorders the best hybrid candidates.
+    # MiniLM-L-6 (80 MB) is fast on a weak CPU; "BAAI/bge-reranker-base" (1 GB) is the
+    # heavier option from the PRD. Compare both with: uv run python -m scripts.rerank_check
+    rerank_enabled: bool = True
+    reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    rerank_candidates: int = 20  # hybrid results the reranker reads before keeping top_k
+
     # LLM providers (M31): a provider without an API key is disabled
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
