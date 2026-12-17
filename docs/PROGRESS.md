@@ -2,8 +2,8 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M36 · Chat UI (Dashboard)
-**Last updated:** 2026-12-12
+**Current module:** M39 · Cross-Encoder Reranking
+**Last updated:** 2026-12-18
 
 ---
 
@@ -67,9 +67,9 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M33 | Basic Answer Endpoint | ✅ | 2026-12-17 | `rag/prompts.py` (grounding rules, numbered sources with title · page · heading, fixed "I don't know" sentence, prompt-injection rule) + `rag/answer.py` (dense top 5 → commit before the LLM call → LLM → citations parsed from the answer, invented numbers dropped, 【n】 normalized to [n]); `POST /chat/ask` → {answer, citations, provider, model}, 503 when no LLM answers; verified live with Groq (correct cited answers, "I don't know" for an unknown question); 195 tests |
 | M34 | Conversations & Messages | ✅ | 2026-12-17 | `conversations` (org, owner user_id nullable for widget visitors, channel dashboard/widget, title from first question, last_message_at) + `messages` (role, content, citations as JSONB snapshot, provider/model/latency/tokens, org_id copied); `POST /chat` saves the question first, then the answer; `GET/POST /conversations`, `GET /conversations/{id}/messages`; private per user (404 otherwise); shared `models/types.str_enum`; verified live; 204 tests |
 | M35 | Streaming Responses | ✅ | 2026-12-17 | `POST /chat/stream` with FastAPI's built-in SSE (`fastapi.sse`): events start → token… → citations → done (clean content, provider, latency, first_token_ms) or error; conversation checked in a dependency before the stream (404 impossible once streaming); `AnswerStream` + shared `retrieve_sources`/`finish_answer`; `LLMService.stream(on_start=…)` reports the provider; verified live: 228 tokens arriving progressively, first token ≈ 0.4 s warm; 215 tests |
-| M36 | Chat UI (Dashboard) | 🟡 | | 🏁 MVP milestone |
+| M36 | Chat UI (Dashboard) | ✅ | 2026-12-18 | 🏁 MVP milestone. `/chat` + `/chat/[conversationId]`: streaming answers (SSE via `fetch` + `lib/sse.ts`), Markdown with numbered citation markers linked to an expandable source list, conversation rail grouped by date, starter questions from ready documents, Stop / Retry / Copy, "I don't know" state; API warms the embedding model at startup |
 | M37 | Keyword Search | ✅ | 2026-12-18 | Matches ANY query word (OR, not plainto_tsquery AND); ranked by IDF (rare words such as product codes first) instead of ts_rank_cd; `mode: "keyword"` on `POST /search`; 11 tests |
-| M38 | Hybrid Search with RRF | ⬜ | | |
+| M38 | Hybrid Search with RRF | ✅ | 2026-12-18 | `retrieval/fusion.py` (RRF, k=60: ranks only, since cosine and IDF scores are on different scales) + `retrieval/hybrid.py` (20 candidates per search; question embedding runs in a thread alongside the keyword query, because one DB session runs one query at a time); `dense_search_by_vector` split out; `mode: "hybrid"` on `POST /search`; 11 tests |
 | M39 | Cross-Encoder Reranking | ⬜ | | |
 | M40 | Query Rewriting | ⬜ | | |
 | M41 | Full Retrieval Pipeline | ⬜ | | |

@@ -42,7 +42,17 @@ async def dense_search(
 
     embedder = embedder or get_embedding_service()
     query_vector = await embedder.aembed_query(query)  # adds the BGE search instruction
+    return await dense_search_by_vector(db, organization_id, query_vector, top_k=top_k)
 
+
+async def dense_search_by_vector(
+    db: AsyncSession,
+    organization_id: uuid.UUID,
+    query_vector: list[float],
+    *,
+    top_k: int = DEFAULT_TOP_K,
+) -> list[RetrievedChunk]:
+    """The database half of dense_search, for callers that embedded the query already (M38)."""
     # HNSW applies the WHERE filter AFTER the index scan: it finds the ~40 nearest chunks of
     # ALL tenants, then drops other organizations' → a small org could get too few results.
     # Iterative scans (pgvector 0.8+) keep scanning until enough rows pass the filter.
