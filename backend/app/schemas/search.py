@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -6,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     top_k: int = Field(default=8, ge=1, le=50)
+    # dense = by meaning (M32), keyword = by exact words (M37). Hybrid comes in M38.
+    mode: Literal["dense", "keyword"] = "dense"
 
 
 class SearchResult(BaseModel):
