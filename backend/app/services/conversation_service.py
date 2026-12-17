@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.conversation import Conversation, ConversationChannel, Message, MessageRole
 from app.rag.answer import AnswerResult
+from app.retrieval.rewriter import HistoryMessage
 
 TITLE_MAX_CHARS = 80
 
@@ -74,6 +75,21 @@ async def list_messages(db: AsyncSession, conversation: Conversation) -> list[Me
         .order_by(Message.created_at, Message.id)
     )
     return list(result.scalars().all())
+
+
+async def recent_history(
+    db: AsyncSession, conversation: Conversation, limit: int
+) -> list[HistoryMessage]:
+    """The last `limit` messages, oldest first: context for rewriting a follow-up (M40)."""
+    result = await db.execute(
+        select(Message.role, Message.content)
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(limit)
+    )
+    return [
+        HistoryMessage(role=role.value, content=content) for role, content in reversed(result.all())
+    ]
 
 
 async def add_user_message(db: AsyncSession, conversation: Conversation, question: str) -> Message:

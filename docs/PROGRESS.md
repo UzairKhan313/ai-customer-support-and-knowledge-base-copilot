@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M40 · Query Rewriting
+**Current module:** M41 · Full Retrieval Pipeline
 **Last updated:** 2026-12-18
 
 ---
@@ -71,7 +71,7 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M37 | Keyword Search | ✅ | 2026-12-18 | Matches ANY query word (OR, not plainto_tsquery AND); ranked by IDF (rare words such as product codes first) instead of ts_rank_cd; `mode: "keyword"` on `POST /search`; 11 tests |
 | M38 | Hybrid Search with RRF | ✅ | 2026-12-18 | `retrieval/fusion.py` (RRF, k=60: ranks only, since cosine and IDF scores are on different scales) + `retrieval/hybrid.py` (20 candidates per search; question embedding runs in a thread alongside the keyword query, because one DB session runs one query at a time); `dense_search_by_vector` split out; `mode: "hybrid"` on `POST /search`; 11 tests |
 | M39 | Cross-Encoder Reranking | ✅ | 2026-12-18 | `retrieval/reranker.py`: local cross-encoder via FastEmbed (`Xenova/ms-marco-MiniLM-L-6-v2`, 80 MB; `BAAI/bge-reranker-base` switchable by env), reads heading + chunk with the question, reorders the 20 hybrid candidates to top_k, score = sigmoid → 0–1 relevance; `rerank_enabled` flag; warmed at API startup; `mode: "reranked"` on `POST /search`; `scripts/rerank_check.py` compares models; 8 tests |
-| M40 | Query Rewriting | ⬜ | | |
+| M40 | Query Rewriting | ✅ | 2026-12-18 | `retrieval/rewriter.py`: from the 2nd message on, the LLM turns the follow-up + last 6 messages (≤500 chars each, citation markers removed) into a standalone question, which is searched AND answered; the user's own wording is saved; falls back to the original on LLM failure / empty / overlong reply; `rewrite_enabled` flag (off by default in tests); `conversation_service.recent_history`; used by `POST /chat` and `/chat/stream`; 13 tests |
 | M41 | Full Retrieval Pipeline | ⬜ | | |
 | M42 | Retrieval Logging | ⬜ | | |
 

@@ -7,9 +7,11 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.api.deps import CurrentOrg, CurrentUser
 from app.api.v1.conversations import get_own_conversation
+from app.core.config import settings
 from app.core.database import DbSession
 from app.models.conversation import Conversation
 from app.rag.answer import AnswerResult, answer_question, start_answer_stream
+from app.retrieval.rewriter import rewrite_query
 from app.schemas.chat import AskRequest, AskResponse, CitationRead
 from app.schemas.conversation import ChatRequest, ChatResponse, MessageRead
 from app.services import conversation_service
@@ -29,8 +31,12 @@ async def chat(
 ) -> ChatResponse:
     """Ask inside a conversation (new one if no conversation_id): both messages are saved."""
     question = data.question.strip()
+    history = []
     if data.conversation_id:
         conversation = await get_own_conversation(db, org, user, data.conversation_id)
+        history = await conversation_service.recent_history(
+            db, conversation, settings.rewrite_history_messages
+        )
     else:
         conversation = await conversation_service.create_conversation(
             db, org.organization.id, user.id, title=question
@@ -40,7 +46,9 @@ async def chat(
     await db.commit()
 
     try:
-        result = await answer_question(db, org.organization.id, question)
+        # Follow-up → standalone question; the user's own wording is what gets saved
+        standalone = await rewrite_query(question, history)
+        result = await answer_question(db, org.organization.id, standalone)
     except LLMError:
         logger.exception("No LLM provider could answer")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE) from None
@@ -85,9 +93,14 @@ async def chat_stream(
       error     {message}                   ← instead of citations/done if the LLM fails
     """
     question = data.question.strip()
+    history = []
     if conversation is None:
         conversation = await conversation_service.create_conversation(
             db, org.organization.id, user.id, title=question
+        )
+    else:
+        history = await conversation_service.recent_history(
+            db, conversation, settings.rewrite_history_messages
         )
     user_message = await conversation_service.add_user_message(db, conversation, question)
     await db.commit()
@@ -97,7 +110,8 @@ async def chat_stream(
     )
 
     try:
-        stream = await start_answer_stream(db, org.organization.id, question)
+        standalone = await rewrite_query(question, history)  # after "start": UI shows it sent
+        stream = await start_answer_stream(db, org.organization.id, standalone)
         async for piece in stream.pieces():
             yield ServerSentEvent(event="token", data={"text": piece})
     except LLMError:

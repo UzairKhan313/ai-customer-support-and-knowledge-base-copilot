@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
     rerank_candidates: int = 20  # hybrid results the reranker reads before keeping top_k
 
+    # Query rewriting (M40): follow-ups like "what about laptops?" become standalone
+    # questions before searching. Costs one short LLM call, only from the 2nd message on.
+    rewrite_enabled: bool = True
+    rewrite_history_messages: int = 6  # the last 3 questions + answers
+
     # LLM providers (M31): a provider without an API key is disabled
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"

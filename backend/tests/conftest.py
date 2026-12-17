@@ -123,3 +123,13 @@ def queued_jobs(monkeypatch) -> list[tuple]:
 
     monkeypatch.setattr("app.api.v1.documents.enqueue", _fake_enqueue)
     return jobs
+
+
+@pytest.fixture(autouse=True)
+def no_query_rewriting(monkeypatch) -> None:
+    """
+    Follow-up rewriting (M40) calls the LLM. Off by default in tests, so a test that
+    continues a conversation never reaches a real provider with your .env keys;
+    test_query_rewriting.py switches it back on with a fake LLM.
+    """
+    monkeypatch.setattr(settings, "rewrite_enabled", False)
