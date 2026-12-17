@@ -55,7 +55,7 @@ def alice(client, auth_headers):
 @pytest.fixture
 def use_llm(monkeypatch):
     """Fake embedder + LLM for the chat endpoint: use_llm(["answer 1", "answer 2"])."""
-    monkeypatch.setattr("app.retrieval.dense.get_embedding_service", lambda: FakeEmbedder())
+    monkeypatch.setattr("app.retrieval.pipeline.get_embedding_service", lambda: FakeEmbedder())
 
     def _use(answers: list[str] | None = None, error: Exception | None = None) -> FakeLLM:
         llm = FakeLLM(answers, error)

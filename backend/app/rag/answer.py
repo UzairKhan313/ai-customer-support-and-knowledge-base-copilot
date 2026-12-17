@@ -1,19 +1,23 @@
-"""M33: question → retrieve chunks → ask the LLM with numbered sources → answer + citations."""
+"""
+M33: question → retrieve chunks → ask the LLM with numbered sources → answer + citations.
+M41: retrieval is the full pipeline (rewrite → hybrid → rerank → context).
+"""
 
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.rag.prompts import NO_ANSWER, build_messages
-from app.retrieval.dense import RetrievedChunk, dense_search
+from app.retrieval.dense import RetrievedChunk
+from app.retrieval.pipeline import PipelineConfig, RetrievalResult, retrieve
+from app.retrieval.rewriter import HistoryMessage
 from app.services.embeddings import EmbeddingService
 from app.services.llm import LLMService, get_llm_service
 
-ANSWER_TOP_K = 5  # chunks given to the LLM: enough context, small prompt (free-tier token limits)
 SNIPPET_CHARS = 300
 
 _CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")  # [1]  [2][3]  [1, 4]
@@ -81,14 +85,18 @@ async def retrieve_sources(
     db: AsyncSession,
     organization_id: uuid.UUID,
     question: str,
+    history: Sequence[HistoryMessage] = (),
     *,
-    top_k: int = ANSWER_TOP_K,
+    config: PipelineConfig | None = None,
+    llm: LLMService | None = None,
     embedder: EmbeddingService | None = None,
-) -> list[RetrievedChunk]:
-    chunks = await dense_search(db, organization_id, question, top_k=top_k, embedder=embedder)
+) -> RetrievalResult:
+    retrieval = await retrieve(
+        db, organization_id, question, history, config=config, llm=llm, embedder=embedder
+    )
     # Free the DB connection BEFORE the slow LLM call (seconds): reads only, nothing to save
     await db.commit()
-    return chunks
+    return retrieval
 
 
 def finish_answer(raw_answer: str, chunks: list[RetrievedChunk]) -> tuple[str, list[Citation]]:
@@ -103,19 +111,25 @@ async def answer_question(
     db: AsyncSession,
     organization_id: uuid.UUID,
     question: str,
+    history: Sequence[HistoryMessage] = (),
     *,
-    top_k: int = ANSWER_TOP_K,
+    config: PipelineConfig | None = None,
     llm: LLMService | None = None,
     embedder: EmbeddingService | None = None,
 ) -> AnswerResult:
     """Whole answer at once. Raises LLMError if no LLM provider can answer."""
-    chunks = await retrieve_sources(db, organization_id, question, top_k=top_k, embedder=embedder)
+    retrieval = await retrieve_sources(
+        db, organization_id, question, history, config=config, llm=llm, embedder=embedder
+    )
+    chunks = retrieval.chunks
     if not chunks:
         # Empty knowledge base: no LLM call, no chance to make something up
         return AnswerResult(answer=NO_ANSWER, citations=[], provider=None, model=None)
 
     llm = llm or get_llm_service()
-    response = await llm.complete(build_messages(question, chunks), temperature=0.1, max_tokens=800)
+    # The standalone question: a follow-up like "what about laptops?" means nothing alone
+    messages = build_messages(retrieval.search_query, chunks)
+    response = await llm.complete(messages, temperature=0.1, max_tokens=800)
     answer, citations = finish_answer(response.text, chunks)
     return AnswerResult(
         answer=answer,
@@ -183,10 +197,13 @@ async def start_answer_stream(
     db: AsyncSession,
     organization_id: uuid.UUID,
     question: str,
+    history: Sequence[HistoryMessage] = (),
     *,
-    top_k: int = ANSWER_TOP_K,
+    config: PipelineConfig | None = None,
     llm: LLMService | None = None,
     embedder: EmbeddingService | None = None,
 ) -> AnswerStream:
-    chunks = await retrieve_sources(db, organization_id, question, top_k=top_k, embedder=embedder)
-    return AnswerStream(question, chunks, llm or get_llm_service())
+    retrieval = await retrieve_sources(
+        db, organization_id, question, history, config=config, llm=llm, embedder=embedder
+    )
+    return AnswerStream(retrieval.search_query, retrieval.chunks, llm or get_llm_service())

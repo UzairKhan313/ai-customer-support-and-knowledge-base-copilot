@@ -78,14 +78,6 @@ def test_first_message_is_not_rewritten():
     assert llm.requests == []  # no LLM call at all
 
 
-def test_rewriting_can_be_switched_off(monkeypatch):
-    monkeypatch.setattr(settings, "rewrite_enabled", False)
-    llm = FakeLLM()
-
-    assert _rewrite("what about laptops?", HISTORY, llm) == "what about laptops?"
-    assert llm.requests == []
-
-
 def test_only_recent_messages_are_sent(monkeypatch):
     monkeypatch.setattr(settings, "rewrite_history_messages", 2)
     history = [HistoryMessage("user", f"question {n}") for n in range(5)]
@@ -188,7 +180,7 @@ def fakes(monkeypatch):
     embedder = FakeEmbedder()
     # One fake for both LLM jobs: answer 1, rewrite, answer 2 (in that order)
     llm = FakeLLM(["Within 14 days [1].", STANDALONE, "Within 30 days [1]."])
-    monkeypatch.setattr("app.retrieval.dense.get_embedding_service", lambda: embedder)
+    monkeypatch.setattr("app.retrieval.pipeline.get_embedding_service", lambda: embedder)
     monkeypatch.setattr("app.rag.answer.get_llm_service", lambda: llm)
     monkeypatch.setattr("app.retrieval.rewriter.get_llm_service", lambda: llm)
     return embedder, llm

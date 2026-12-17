@@ -11,7 +11,6 @@ from app.core.config import settings
 from app.core.database import DbSession
 from app.models.conversation import Conversation
 from app.rag.answer import AnswerResult, answer_question, start_answer_stream
-from app.retrieval.rewriter import rewrite_query
 from app.schemas.chat import AskRequest, AskResponse, CitationRead
 from app.schemas.conversation import ChatRequest, ChatResponse, MessageRead
 from app.services import conversation_service
@@ -46,9 +45,8 @@ async def chat(
     await db.commit()
 
     try:
-        # Follow-up → standalone question; the user's own wording is what gets saved
-        standalone = await rewrite_query(question, history)
-        result = await answer_question(db, org.organization.id, standalone)
+        # Full pipeline (M41); the user's own wording is what gets saved
+        result = await answer_question(db, org.organization.id, question, history)
     except LLMError:
         logger.exception("No LLM provider could answer")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE) from None
@@ -110,8 +108,8 @@ async def chat_stream(
     )
 
     try:
-        standalone = await rewrite_query(question, history)  # after "start": UI shows it sent
-        stream = await start_answer_stream(db, org.organization.id, standalone)
+        # After "start" (the UI already shows the question sent): rewrite → search → rerank
+        stream = await start_answer_stream(db, org.organization.id, question, history)
         async for piece in stream.pieces():
             yield ServerSentEvent(event="token", data={"text": piece})
     except LLMError:

@@ -123,7 +123,9 @@ def test_only_cited_sources_are_returned(client, auth_headers, run_in_db):
     org = _org_id(client, auth_headers)
     _add_policy(run_in_db, org)
 
-    result = _answer(run_in_db, org, "Shipping?", FakeLLM("It takes 3 to 5 days [2]."))
+    # No word in common with either chunk: the order is dense's, shipping is source [2]
+    question = "How long until it arrives?"
+    result = _answer(run_in_db, org, question, FakeLLM("It takes 3 to 5 days [2]."))
 
     assert [citation.number for citation in result.citations] == [2]
     assert result.citations[0].snippet.startswith("Shipping takes")
@@ -162,7 +164,7 @@ def alice(client, auth_headers):
 
 def test_ask_endpoint(client, alice, run_in_db, monkeypatch):
     _add_policy(run_in_db, uuid.UUID(alice["X-Organization-Id"]))
-    monkeypatch.setattr("app.retrieval.dense.get_embedding_service", lambda: FakeEmbedder())
+    monkeypatch.setattr("app.retrieval.pipeline.get_embedding_service", lambda: FakeEmbedder())
     llm = FakeLLM("Yes, within 30 days [1].")
     monkeypatch.setattr("app.rag.answer.get_llm_service", lambda: llm)
 
@@ -178,7 +180,7 @@ def test_ask_endpoint(client, alice, run_in_db, monkeypatch):
 
 def test_ask_returns_503_when_no_llm_can_answer(client, alice, run_in_db, monkeypatch):
     _add_policy(run_in_db, uuid.UUID(alice["X-Organization-Id"]))
-    monkeypatch.setattr("app.retrieval.dense.get_embedding_service", lambda: FakeEmbedder())
+    monkeypatch.setattr("app.retrieval.pipeline.get_embedding_service", lambda: FakeEmbedder())
     failing = FakeLLM(error=LLMError("groq: 429 | gemini: 429"))
     monkeypatch.setattr("app.rag.answer.get_llm_service", lambda: failing)
 

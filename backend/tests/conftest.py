@@ -133,3 +133,13 @@ def no_query_rewriting(monkeypatch) -> None:
     test_query_rewriting.py switches it back on with a fake LLM.
     """
     monkeypatch.setattr(settings, "rewrite_enabled", False)
+
+
+@pytest.fixture(autouse=True)
+def no_reranking(monkeypatch) -> None:
+    """
+    The reranker (M39) is a real model: off by default in tests, so the chat tests stay
+    fast and their expected order doesn't depend on it (and the API doesn't load it at
+    startup). Tests of the reranker and the pipeline switch it on with a fake one.
+    """
+    monkeypatch.setattr(settings, "rerank_enabled", False)

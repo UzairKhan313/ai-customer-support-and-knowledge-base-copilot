@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     rewrite_enabled: bool = True
     rewrite_history_messages: int = 6  # the last 3 questions + answers
 
+    # Full retrieval pipeline (M41): rewrite → hybrid search → rerank → context
+    keyword_search_enabled: bool = True  # False = dense search only (no hybrid)
+    context_max_chars: int = 12_000  # sources in one prompt, ≈ 3,000 tokens
+
     # LLM providers (M31): a provider without an API key is disabled
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"

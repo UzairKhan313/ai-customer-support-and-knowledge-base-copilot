@@ -58,7 +58,7 @@ def alice(client, auth_headers):
 
 @pytest.fixture
 def use_llm(monkeypatch):
-    monkeypatch.setattr("app.retrieval.dense.get_embedding_service", lambda: FakeEmbedder())
+    monkeypatch.setattr("app.retrieval.pipeline.get_embedding_service", lambda: FakeEmbedder())
 
     def _use(pieces: list[str], error: Exception | None = None) -> None:
         llm = FakeStreamingLLM(pieces, error)

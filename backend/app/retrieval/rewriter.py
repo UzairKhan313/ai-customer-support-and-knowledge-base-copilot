@@ -85,8 +85,11 @@ async def rewrite_query(
     *,
     llm: LLMService | None = None,
 ) -> str:
-    """A standalone version of `question`, or `question` itself if rewriting isn't needed."""
-    if not settings.rewrite_enabled or not history:
+    """
+    A standalone version of `question`, or `question` itself if rewriting isn't needed.
+    Whether to rewrite at all is the pipeline's decision (PipelineConfig.use_rewrite, M41).
+    """
+    if not history:
         return question  # first message: nothing to resolve, no LLM call
 
     recent = list(history)[-settings.rewrite_history_messages :]
