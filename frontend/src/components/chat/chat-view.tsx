@@ -31,6 +31,8 @@ export type ChatViewProps = {
   onStop: () => void;
   /** The retrieval trace of a saved answer (M42 Debug panel). */
   renderDebug?: (messageId: string) => ReactNode;
+  /** 👍 / 👎 under a saved answer (M49). */
+  renderFeedback?: (message: ChatMessage) => ReactNode;
 };
 
 /** Everything on screen, from props only (the data lives in ChatWorkspace). */
@@ -86,6 +88,7 @@ export function ChatView(props: ChatViewProps) {
                     citations={message.citations}
                     meta={answerMeta(message)}
                     debug={props.renderDebug?.(message.id)}
+                    feedback={props.renderFeedback?.(message)}
                   />
                 ),
               )}

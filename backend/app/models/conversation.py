@@ -1,15 +1,18 @@
 import uuid
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.types import str_enum
+
+if TYPE_CHECKING:
+    from app.models.feedback import Feedback
 
 
 class ConversationChannel(StrEnum):
@@ -78,6 +81,10 @@ class Message(UUIDPrimaryKeyMixin, Base):
     completion_tokens: Mapped[int | None] = mapped_column(Integer)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    # M49: the rating of an answer (None = not rated). "selectin": loaded together with the
+    # messages in one extra query, so reading it never needs a lazy load (not allowed in async)
+    feedback: Mapped["Feedback | None"] = relationship(lazy="selectin", passive_deletes=True)
 
     def __repr__(self) -> str:
         return f"<Message {self.role} {self.content[:30]!r}>"

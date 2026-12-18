@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.conversation import ConversationChannel, MessageRole
 from app.schemas.chat import CitationRead
+from app.schemas.feedback import FeedbackRead
 
 
 class ConversationCreate(BaseModel):
@@ -34,6 +35,7 @@ class MessageRead(BaseModel):
     model: str | None
     latency_ms: int | None
     created_at: datetime
+    feedback: FeedbackRead | None = None  # M49: the rating of an answer, if any
 
 
 class ChatRequest(BaseModel):

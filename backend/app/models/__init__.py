@@ -4,6 +4,7 @@ from app.models.assistant import Assistant, AssistantAvatar, AssistantTone
 from app.models.chunk import DocumentChunk
 from app.models.conversation import Conversation, ConversationChannel, Message, MessageRole
 from app.models.document import Document, DocumentSourceType, DocumentStatus
+from app.models.feedback import Feedback, FeedbackRating
 from app.models.invitation import Invitation
 from app.models.membership import MemberRole, Membership
 from app.models.organization import Organization
@@ -31,4 +32,6 @@ __all__ = [
     "Message",
     "MessageRole",
     "RetrievalLog",
+    "Feedback",
+    "FeedbackRating",
 ]

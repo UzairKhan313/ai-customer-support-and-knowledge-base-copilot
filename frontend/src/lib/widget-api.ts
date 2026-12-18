@@ -51,6 +51,22 @@ export async function widgetGet<T>(path: string, auth: WidgetAuth): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** PUT / DELETE a public resource; resolves with the JSON body (null for 204 No Content). */
+export async function widgetSend<T>(
+  method: "PUT" | "DELETE",
+  path: string,
+  auth: WidgetAuth,
+  body?: unknown,
+): Promise<T | null> {
+  const response = await fetch(`${API_URL}/public${path}`, {
+    method,
+    headers: { ...widgetHeaders(auth), "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw await failure(response);
+  return response.status === 204 ? null : ((await response.json()) as T);
+}
+
 /** Starts a streamed answer; the caller reads the events with readSSE. */
 export async function widgetStream(
   path: string,

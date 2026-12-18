@@ -102,6 +102,16 @@ export type Conversation = {
   last_message_at: string;
 };
 
+// M49: a rating of an answer (one per answer)
+export type FeedbackRating = "up" | "down";
+export type Feedback = {
+  rating: FeedbackRating;
+  comment: string | null;
+  updated_at: string;
+};
+/** What the person chose: a rating (+ comment for 👎), or null to take it back. */
+export type FeedbackChoice = { rating: FeedbackRating; comment: string | null } | null;
+
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant";
@@ -111,6 +121,7 @@ export type ChatMessage = {
   model: string | null;
   latency_ms: number | null;
   created_at: string;
+  feedback?: Feedback | null; // assistant messages only
 };
 
 export type AssistantTone = "friendly" | "professional" | "concise" | "formal";

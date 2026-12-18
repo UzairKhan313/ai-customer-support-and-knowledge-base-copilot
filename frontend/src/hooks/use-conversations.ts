@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, orgHeaders } from "@/lib/api";
-import type { ChatMessage, Conversation } from "@/types/api";
+import type { ChatMessage, Conversation, Feedback, FeedbackChoice } from "@/types/api";
 
 export const conversationKeys = {
   all: (orgId: string) => ["orgs", orgId, "conversations"] as const,
@@ -25,5 +25,28 @@ export function useMessages(orgId: string, conversationId: string | null) {
         headers: orgHeaders(orgId),
       }),
     enabled: conversationId !== null, // a new chat has no history to load
+  });
+}
+
+/** M49: rate an answer of this conversation (null takes the rating back). */
+export function useRateAnswer(orgId: string, conversationId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ messageId, choice }: { messageId: string; choice: FeedbackChoice }) => {
+      const url = `/conversations/${conversationId}/messages/${messageId}/feedback`;
+      const headers = orgHeaders(orgId);
+      if (choice === null) {
+        await api.delete(url, { headers });
+        return null;
+      }
+      return api.put<Feedback>(url, choice, { headers });
+    },
+    // Keep the saved rating in the cached history (it's shown again when you come back)
+    onSuccess: (feedback, { messageId }) => {
+      if (!conversationId) return;
+      queryClient.setQueryData<ChatMessage[]>(conversationKeys.messages(orgId, conversationId), (old) =>
+        old?.map((message) => (message.id === messageId ? { ...message, feedback } : message)),
+      );
+    },
   });
 }

@@ -37,6 +37,8 @@ type AssistantMessageProps = {
   onRetry?: () => void;
   /** The retrieval trace (M42), shown under the answer when "Retrieval" is pressed. */
   debug?: ReactNode;
+  /** 👍 / 👎 (M49), for saved answers only. */
+  feedback?: ReactNode;
 };
 
 export function AssistantMessage({
@@ -47,6 +49,7 @@ export function AssistantMessage({
   error,
   onRetry,
   debug,
+  feedback,
 }: AssistantMessageProps) {
   const idPrefix = useId();
   const [openSource, setOpenSource] = useState<number | null>(null);
@@ -114,7 +117,7 @@ export function AssistantMessage({
         )}
 
         {status === "done" && text && (
-          <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+          <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <CopyButton text={text} />
             {debug && (
               <Button
@@ -128,6 +131,9 @@ export function AssistantMessage({
               </Button>
             )}
             {meta && <span className="ml-2">{meta}</span>}
+            {/* Last: its comment form opens on a line of its own, below these buttons */}
+            {feedback && <span className="ml-2 h-4 w-px bg-border" aria-hidden />}
+            {feedback}
           </div>
         )}
         {debugOpen && debug}

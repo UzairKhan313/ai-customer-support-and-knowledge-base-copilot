@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api";
 import { readSSE } from "@/lib/sse";
-import { type WidgetAuth, visitorStorage, widgetGet, widgetStream } from "@/lib/widget-api";
-import type { ChatStreamEvent, Citation } from "@/types/api";
+import { type WidgetAuth, visitorStorage, widgetGet, widgetSend, widgetStream } from "@/lib/widget-api";
+import type { ChatStreamEvent, Citation, Feedback, FeedbackChoice } from "@/types/api";
 
 export type WidgetChatMessage = {
   id: string;
@@ -11,9 +11,18 @@ export type WidgetChatMessage = {
   content: string;
   citations: Citation[];
   status: "done" | "streaming" | "error";
+  /** False until the server has saved the answer (only saved answers can be rated, M49). */
+  saved: boolean;
+  feedback: Feedback | null;
 };
 
-type StoredMessage = { id: string; role: "user" | "assistant"; content: string; citations: Citation[] };
+type StoredMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations: Citation[];
+  feedback: Feedback | null;
+};
 
 /**
  * A visitor's conversation in the website widget (M47): restores it after a page reload,
@@ -40,7 +49,7 @@ export function useWidgetChat(assistantId: string, auth: WidgetAuth | null, visi
       .then((history) => {
         if (cancelled) return;
         setConversationId(saved);
-        setMessages(history.map((message) => ({ ...message, status: "done" })));
+        setMessages(history.map((message) => ({ ...message, status: "done", saved: true })));
       })
       .catch(() => visitorStorage.remove(storageKey)); // gone or not theirs: start fresh
     return () => {
@@ -60,8 +69,24 @@ export function useWidgetChat(assistantId: string, auth: WidgetAuth | null, visi
       setSending(true);
       setMessages((current) => [
         ...current,
-        { id: `question-${Date.now()}`, role: "user", content: question, citations: [], status: "done" },
-        { id: answerId, role: "assistant", content: "", citations: [], status: "streaming" },
+        {
+          id: `question-${Date.now()}`,
+          role: "user",
+          content: question,
+          citations: [],
+          status: "done",
+          saved: false,
+          feedback: null,
+        },
+        {
+          id: answerId,
+          role: "assistant",
+          content: "",
+          citations: [],
+          status: "streaming",
+          saved: false,
+          feedback: null,
+        },
       ]);
       const updateAnswer = (patch: (message: WidgetChatMessage) => Partial<WidgetChatMessage>) =>
         setMessages((current) =>
@@ -102,7 +127,13 @@ export function useWidgetChat(assistantId: string, auth: WidgetAuth | null, visi
             updateAnswer(() => ({ citations: streamEvent.data }));
           } else if (streamEvent.event === "done") {
             finished = true;
-            updateAnswer(() => ({ content: streamEvent.data.content, status: "done" }));
+            // The real id from the server: needed to rate the answer (M49)
+            updateAnswer(() => ({
+              id: streamEvent.data.message_id,
+              content: streamEvent.data.content,
+              status: "done",
+              saved: true,
+            }));
           } else if (streamEvent.event === "error") {
             finished = true;
             updateAnswer(() => ({ content: streamEvent.data.message, status: "error" }));
@@ -128,5 +159,21 @@ export function useWidgetChat(assistantId: string, auth: WidgetAuth | null, visi
     setSending(false);
   }, [storageKey]);
 
-  return { messages, sending, notice, send, reset };
+  /** M49: 👍 / 👎 on a saved answer (null takes it back). Throws if it couldn't be saved. */
+  const rate = useCallback(
+    async (messageId: string, choice: FeedbackChoice) => {
+      if (!auth || !visitorId || !conversationId) throw new Error("Not ready");
+      const path = `/conversations/${conversationId}/messages/${messageId}/feedback`;
+      const feedback =
+        choice === null
+          ? await widgetSend<Feedback>("DELETE", `${path}?visitor_id=${encodeURIComponent(visitorId)}`, auth)
+          : await widgetSend<Feedback>("PUT", path, auth, { ...choice, visitor_id: visitorId });
+      setMessages((current) =>
+        current.map((message) => (message.id === messageId ? { ...message, feedback } : message)),
+      );
+    },
+    [auth, visitorId, conversationId],
+  );
+
+  return { messages, sending, notice, send, reset, rate };
 }

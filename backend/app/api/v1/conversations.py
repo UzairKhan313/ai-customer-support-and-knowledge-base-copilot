@@ -1,15 +1,22 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.api.deps import CurrentOrg, CurrentUser
 from app.core.database import DbSession
 from app.models.conversation import Conversation, Message
+from app.models.feedback import Feedback
 from app.models.retrieval_log import RetrievalLog
 from app.schemas.conversation import ConversationCreate, ConversationRead, MessageRead
+from app.schemas.feedback import FeedbackCreate, FeedbackRead
 from app.schemas.retrieval_log import RetrievalLogRead
-from app.services import assistant_service, conversation_service, retrieval_log_service
+from app.services import (
+    assistant_service,
+    conversation_service,
+    feedback_service,
+    retrieval_log_service,
+)
 
 router = APIRouter(tags=["conversations"])
 
@@ -77,3 +84,49 @@ async def get_retrieval_log(
     if log is None:  # e.g. answers given before M42, or a user message's id
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No retrieval log")
     return log
+
+
+async def get_own_answer(
+    db: DbSession,
+    org: CurrentOrg,
+    user: CurrentUser,
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+) -> Message:
+    conversation = await get_own_conversation(db, org, user, conversation_id)
+    message = await conversation_service.get_answer(db, conversation, message_id)
+    if message is None:  # not in this conversation, or a question (only answers are rated)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found")
+    return message
+
+
+@router.put("/{conversation_id}/messages/{message_id}/feedback", response_model=FeedbackRead)
+async def rate_answer(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    data: FeedbackCreate,
+    org: CurrentOrg,
+    user: CurrentUser,
+    db: DbSession,
+) -> Feedback:
+    """M49: thumbs up / down on an answer. Rating again replaces the earlier rating."""
+    message = await get_own_answer(db, org, user, conversation_id, message_id)
+    feedback = await feedback_service.rate(db, message, data.rating, data.comment)
+    await db.commit()
+    return feedback
+
+
+@router.delete(
+    "/{conversation_id}/messages/{message_id}/feedback", status_code=status.HTTP_204_NO_CONTENT
+)
+async def remove_rating(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    org: CurrentOrg,
+    user: CurrentUser,
+    db: DbSession,
+) -> Response:
+    message = await get_own_answer(db, org, user, conversation_id, message_id)
+    await feedback_service.remove(db, message)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

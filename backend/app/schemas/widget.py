@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.models.assistant import AssistantAvatar
 from app.models.conversation import MessageRole
 from app.schemas.chat import CitationRead
+from app.schemas.feedback import FeedbackCreate, FeedbackRead
 
 # Made by the visitor's browser (a random UUID), stored in its localStorage
 VisitorId = Annotated[
@@ -42,3 +43,8 @@ class WidgetMessage(BaseModel):
     content: str
     citations: list[CitationRead]
     created_at: datetime
+    feedback: FeedbackRead | None = None  # M49: the visitor's rating, shown after a reload
+
+
+class WidgetFeedbackCreate(FeedbackCreate):
+    visitor_id: VisitorId  # only the visitor who asked may rate the answer

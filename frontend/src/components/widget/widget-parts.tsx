@@ -111,44 +111,50 @@ export function AnswerBubble({
   text,
   citations,
   streaming = false,
+  footer,
 }: {
   text: string;
   citations: Citation[];
   streaming?: boolean;
+  /** Under the bubble: 👍 / 👎 on the real widget (M49), nothing in the preview. */
+  footer?: ReactNode;
 }) {
   const [openSource, setOpenSource] = useState<number | null>(null);
   const numbers = citations.map((citation) => citation.number);
 
   return (
-    <div className="w-fit max-w-[85%] rounded-2xl rounded-bl-md border bg-background px-3 py-2">
-      {!streaming && isNoAnswer(text) ? (
-        <p className="leading-relaxed text-muted-foreground">{text}</p>
-      ) : (
-        <AnswerMarkdown
-          text={text}
-          streaming={streaming}
-          citedNumbers={numbers}
-          openSource={openSource}
-          onCite={(number) => setOpenSource((open) => (open === number ? null : number))}
-        />
-      )}
-      {citations.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-1.5 border-t pt-2 text-xs" aria-label="Sources">
-          {citations.map((citation) => (
-            <li
-              key={citation.number}
-              className={cn(
-                "rounded-md px-1.5 py-0.5 text-muted-foreground",
-                openSource === citation.number ? "bg-evidence/10 text-evidence" : "bg-muted",
-              )}
-              title={citation.snippet}
-            >
-              {citation.number}. {citation.document_title}
-              {citation.page_number !== null && `, p. ${citation.page_number}`}
-            </li>
-          ))}
-        </ul>
-      )}
+    <div>
+      <div className="w-fit max-w-[85%] rounded-2xl rounded-bl-md border bg-background px-3 py-2">
+        {!streaming && isNoAnswer(text) ? (
+          <p className="leading-relaxed text-muted-foreground">{text}</p>
+        ) : (
+          <AnswerMarkdown
+            text={text}
+            streaming={streaming}
+            citedNumbers={numbers}
+            openSource={openSource}
+            onCite={(number) => setOpenSource((open) => (open === number ? null : number))}
+          />
+        )}
+        {citations.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-1.5 border-t pt-2 text-xs" aria-label="Sources">
+            {citations.map((citation) => (
+              <li
+                key={citation.number}
+                className={cn(
+                  "rounded-md px-1.5 py-0.5 text-muted-foreground",
+                  openSource === citation.number ? "bg-evidence/10 text-evidence" : "bg-muted",
+                )}
+                title={citation.snippet}
+              >
+                {citation.number}. {citation.document_title}
+                {citation.page_number !== null && `, p. ${citation.page_number}`}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    {footer && <div className="mt-1 flex flex-wrap items-center">{footer}</div>}
     </div>
   );
 }

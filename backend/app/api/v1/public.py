@@ -8,7 +8,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.api.v1.streaming import answer_events
@@ -18,8 +18,16 @@ from app.core.database import DbSession
 from app.core.rate_limit import RateLimiter, get_rate_limiter
 from app.models.assistant import Assistant
 from app.models.conversation import Conversation, ConversationChannel, Message
-from app.schemas.widget import VisitorId, WidgetChatRequest, WidgetConfig, WidgetMessage
-from app.services import assistant_service, conversation_service
+from app.models.feedback import Feedback
+from app.schemas.feedback import FeedbackRead
+from app.schemas.widget import (
+    VisitorId,
+    WidgetChatRequest,
+    WidgetConfig,
+    WidgetFeedbackCreate,
+    WidgetMessage,
+)
+from app.services import assistant_service, conversation_service, feedback_service
 
 router = APIRouter(tags=["public widget"])
 
@@ -132,3 +140,54 @@ async def widget_chat_stream(
     )
     async for event in events:
         yield event
+
+
+# ---------- M49: the visitor rates an answer ----------
+
+
+async def visitor_answer(
+    widget: Widget,
+    db: DbSession,
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    visitor_id: str,
+) -> Message:
+    conversation = await visitor_conversation(widget, db, conversation_id, visitor_id)
+    message = await conversation_service.get_answer(db, conversation, message_id)
+    if message is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Answer not found")
+    return message
+
+
+@router.put(
+    "/conversations/{conversation_id}/messages/{message_id}/feedback",
+    response_model=FeedbackRead,
+)
+async def rate_visitor_answer(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    data: WidgetFeedbackCreate,
+    widget: Widget,
+    db: DbSession,
+) -> Feedback:
+    message = await visitor_answer(widget, db, conversation_id, message_id, data.visitor_id)
+    feedback = await feedback_service.rate(db, message, data.rating, data.comment)
+    await db.commit()
+    return feedback
+
+
+@router.delete(
+    "/conversations/{conversation_id}/messages/{message_id}/feedback",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def remove_visitor_rating(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    visitor_id: Annotated[VisitorId, Query()],
+    widget: Widget,
+    db: DbSession,
+) -> Response:
+    message = await visitor_answer(widget, db, conversation_id, message_id, visitor_id)
+    await feedback_service.remove(db, message)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

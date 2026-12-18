@@ -293,7 +293,7 @@ def test_the_visitor_continues_and_reloads_the_conversation(client, shop):
     assert status == 200
     messages = response.json()
     assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]
-    assert set(messages[0]) == {"id", "role", "content", "citations", "created_at"}
+    assert set(messages[0]) == {"id", "role", "content", "citations", "created_at", "feedback"}
     assert "provider" not in messages[1]  # no internal details for visitors
 
 

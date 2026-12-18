@@ -3,10 +3,11 @@
 import { useCallback, useState } from "react";
 
 import { ChatView } from "@/components/chat/chat-view";
+import { FeedbackButtons } from "@/components/chat/feedback-buttons";
 import { RetrievalDebug } from "@/components/chat/retrieval-trace";
 import { useCurrentOrg } from "@/components/org/org-provider";
 import { useChatStream } from "@/hooks/use-chat-stream";
-import { useConversations, useMessages } from "@/hooks/use-conversations";
+import { useConversations, useMessages, useRateAnswer } from "@/hooks/use-conversations";
 import { useDocuments } from "@/hooks/use-documents";
 import { ApiError } from "@/lib/api";
 
@@ -17,6 +18,7 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
   const conversations = useConversations(currentOrg.id);
   const history = useMessages(currentOrg.id, conversationId);
   const documents = useDocuments(currentOrg.id);
+  const rateAnswer = useRateAnswer(currentOrg.id, conversationId);
 
   const handleConversation = useCallback((id: string) => {
     setConversationId(id);
@@ -56,6 +58,14 @@ export function ChatWorkspace({ initialConversationId }: { initialConversationId
             )
           : undefined
       }
+      renderFeedback={(message) => (
+        <FeedbackButtons
+          feedback={message.feedback}
+          onChange={async (choice) => {
+            await rateAnswer.mutateAsync({ messageId: message.id, choice });
+          }}
+        />
+      )}
     />
   );
 }

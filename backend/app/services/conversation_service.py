@@ -96,6 +96,20 @@ async def list_messages(db: AsyncSession, conversation: Conversation) -> list[Me
     return list(result.scalars().all())
 
 
+async def get_answer(
+    db: AsyncSession, conversation: Conversation, message_id: uuid.UUID
+) -> Message | None:
+    """An assistant message of this conversation: only answers can be rated (M49)."""
+    result = await db.execute(
+        select(Message).where(
+            Message.id == message_id,
+            Message.conversation_id == conversation.id,
+            Message.role == MessageRole.ASSISTANT,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
 async def recent_history(
     db: AsyncSession, conversation: Conversation, limit: int
 ) -> list[HistoryMessage]:
@@ -118,6 +132,7 @@ async def add_user_message(db: AsyncSession, conversation: Conversation, questio
         role=MessageRole.USER,
         content=question,
         citations=[],
+        feedback=None,  # known: a new message has no rating (no database lookup needed)
     )
     db.add(message)
     conversation.last_message_at = datetime.now(UTC)
@@ -147,6 +162,7 @@ async def add_assistant_message(
         latency_ms=result.latency_ms,
         prompt_tokens=result.prompt_tokens,
         completion_tokens=result.completion_tokens,
+        feedback=None,
     )
     db.add(message)
     conversation.last_message_at = datetime.now(UTC)

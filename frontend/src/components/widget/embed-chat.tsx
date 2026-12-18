@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { RotateCcwIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
+import { FeedbackButtons } from "@/components/chat/feedback-buttons";
 import {
   AnswerBubble,
   AssistantBubble,
@@ -146,6 +147,14 @@ function ChatWindow({
               text={message.content}
               citations={message.citations}
               streaming={message.status === "streaming"}
+              footer={
+                message.saved && message.status === "done" ? (
+                  <FeedbackButtons
+                    feedback={message.feedback}
+                    onChange={(choice) => chat.rate(message.id, choice)}
+                  />
+                ) : undefined
+              }
             />
           ),
         )}
