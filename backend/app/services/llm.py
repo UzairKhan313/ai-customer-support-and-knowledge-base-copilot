@@ -17,6 +17,7 @@ from typing import Any
 from openai import APIError, AsyncOpenAI
 
 from app.core.config import Settings, settings
+from app.core.tracing import trace_llm_client
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +154,11 @@ def build_providers(config: Settings) -> list[LLMProvider]:
             LLMProvider(
                 name="groq",
                 model=config.groq_model,
-                client=AsyncOpenAI(api_key=config.groq_api_key, base_url=GROQ_BASE_URL, **options),
+                client=trace_llm_client(
+                    AsyncOpenAI(api_key=config.groq_api_key, base_url=GROQ_BASE_URL, **options),
+                    "groq",
+                    config,
+                ),
                 # gpt-oss models "think" before answering: keep it short, don't send it back
                 extra_body={
                     "reasoning_effort": config.groq_reasoning_effort,
@@ -166,8 +171,10 @@ def build_providers(config: Settings) -> list[LLMProvider]:
             LLMProvider(
                 name="gemini",
                 model=config.gemini_model,
-                client=AsyncOpenAI(
-                    api_key=config.gemini_api_key, base_url=GEMINI_BASE_URL, **options
+                client=trace_llm_client(
+                    AsyncOpenAI(api_key=config.gemini_api_key, base_url=GEMINI_BASE_URL, **options),
+                    "gemini",
+                    config,
                 ),
                 extra_body={"reasoning_effort": config.gemini_reasoning_effort},
             )

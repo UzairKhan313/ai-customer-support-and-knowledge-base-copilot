@@ -18,6 +18,7 @@ dependencies = [
     "fastapi>=0.165.2",
     "fastembed>=0.9.1",
     "httpx>=0.29.0",
+    "langsmith>=0.18.0",
     "openai>=3.71.0",
     "pgvector>=0.5.1",
     "pwdlib[argon2]>=0.4.2",

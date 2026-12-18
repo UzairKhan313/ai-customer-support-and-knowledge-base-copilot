@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.tracing import traceable
 from app.retrieval.dense import RetrievedChunk, dense_search
 from app.retrieval.hybrid import hybrid_search
 from app.retrieval.reranker import RerankerService, get_reranker_service
@@ -80,6 +81,20 @@ def build_context(chunks: Sequence[RetrievedChunk], max_chars: int) -> list[Retr
     return context
 
 
+def _trace_summary(result: "RetrievalResult") -> dict:
+    """What LangSmith shows for a search: the query, the sources found and the timings."""
+    return {
+        "search_query": result.search_query,
+        "config": result.config.__dict__,
+        "timings_ms": result.timings_ms,
+        "sources": [
+            {"document": c.document_title, "score": round(c.score, 4), "text": c.content[:300]}
+            for c in result.chunks
+        ],
+    }
+
+
+@traceable("retrieve", process_outputs=_trace_summary)
 async def retrieve(
     db: AsyncSession,
     organization_id: uuid.UUID,

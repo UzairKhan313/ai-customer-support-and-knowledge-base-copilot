@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** LangSmith tracing (optional, before M55) → M55 · RAGAS Evaluation Runner
+**Current module:** M55 · RAGAS Evaluation Runner
 **Last updated:** 2026-12-18
 
 ---
@@ -123,6 +123,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-19 | Extra: LangSmith tracing | Optional, off by default (`LANGSMITH_TRACING` + `LANGSMITH_API_KEY`): `app/core/tracing.py` wraps the Groq/Gemini clients (`wrap_openai`, steps `llm:groq` / `llm:gemini`) and traces `retrieve` (query, sources + scores, timings); db/model objects never sent; `.env` decides, not a stray machine variable (`langsmith.configure(enabled=False)`); API + worker call `configure_tracing()`; 8 tests | Hand-typed: step 4 (llm.py) skipped, so LLM calls weren't traced; a stray comma in the worker; import order → replaced with tested files |
 | 2026-12-19 | M54 | Measure search alone first: the LLM can only answer from what search finds. Precision is "of what was found", so with very few documents in the knowledge base it can't be high | Hand-typed backend identical to the tested version (only final newlines missing); frontend written by me |
 | 2026-12-19 | M53 | An answer key must exist before anything can be graded; CSV import is all-or-nothing so a fixed file can be re-imported without duplicates; rows inserted in one transaction share now() → created_at numbered to keep the file's order | Hand-typed backend was correct but unformatted (ruff format not run) and the test file was missing → replaced with tested files; frontend written by me |
 | 2026-12-19 | M50–M52 | Flag at write time (one place, cheap reads) instead of recomputing in every analytics query; reranker relevance is 0–1 and comparable between questions, RRF scores aren't → low-confidence only with reranking on; "per day" must use the viewer's time zone (Postgres `timezone(tz, created_at)`); rates are `null`, not 0 %, when there's nothing to divide by | Tested with seeded data in a real browser. Same questions repeat in the unanswered list (grouping them = possible improvement) |

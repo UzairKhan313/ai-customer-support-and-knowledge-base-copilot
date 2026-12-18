@@ -82,6 +82,14 @@ class Settings(BaseSettings):
     # scores are comparable between questions; hybrid/RRF scores aren't).
     unanswered_min_relevance: float = 0.1
 
+    # LangSmith tracing (optional): every LLM call and search, step by step, in LangSmith's
+    # UI. Off unless switched on AND a key is set. Free plan: 5,000 traces/month (no card =
+    # hard limit, no bill). Note: traces contain the questions and document text.
+    langsmith_tracing: bool = False
+    langsmith_api_key: str = ""
+    langsmith_project: str = "ai-support-copilot"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
+
     # Redis (job queue)
     redis_url: str = "redis://localhost:6379/0"
 

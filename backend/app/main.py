@@ -9,6 +9,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine
 from app.core.queue import close_queue, init_queue
+from app.core.tracing import configure_tracing
 from app.retrieval.reranker import get_reranker_service
 from app.services.embeddings import get_embedding_service
 from app.services.storage_service import storage
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
+    configure_tracing()  # LangSmith, only if switched on in .env
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
