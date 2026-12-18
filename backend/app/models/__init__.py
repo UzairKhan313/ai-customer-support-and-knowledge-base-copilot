@@ -10,6 +10,7 @@ from app.models.conversation import (
     UnansweredReason,
 )
 from app.models.document import Document, DocumentSourceType, DocumentStatus
+from app.models.evaluation import EvalDataset, EvalQuestion
 from app.models.feedback import Feedback, FeedbackRating
 from app.models.invitation import Invitation
 from app.models.membership import MemberRole, Membership
@@ -41,4 +42,6 @@ __all__ = [
     "RetrievalLog",
     "Feedback",
     "FeedbackRating",
+    "EvalDataset",
+    "EvalQuestion",
 ]

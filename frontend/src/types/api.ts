@@ -270,3 +270,27 @@ export type ChatStreamEvent =
       };
     }
   | { event: "error"; data: { message: string } };
+
+// ---------- M53: evaluation datasets ----------
+
+export type EvalDataset = {
+  id: string;
+  name: string;
+  description: string | null;
+  question_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type EvalQuestion = {
+  id: string;
+  question: string;
+  expected_answer: string;
+  relevant_document_ids: string[]; // may include documents deleted since
+  created_at: string;
+};
+
+export type EvalQuestionInput = Pick<EvalQuestion, "question" | "expected_answer" | "relevant_document_ids">;
+
+/** A 422 from the CSV import: nothing was imported, these rows need fixing. */
+export type ImportProblems = { message: string; problems: { row: number; message: string }[] };

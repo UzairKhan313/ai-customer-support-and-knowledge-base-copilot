@@ -7,6 +7,7 @@ from app.api.v1 import (
     chat,
     conversations,
     documents,
+    evaluation,
     health,
     jobs,
     organizations,
@@ -28,6 +29,7 @@ api_router.include_router(chat.router, prefix="/chat")
 api_router.include_router(assistants.router, prefix="/assistants")
 api_router.include_router(public.router, prefix="/public")
 api_router.include_router(analytics.router, prefix="/analytics")
+api_router.include_router(evaluation.router, prefix="/evaluation")
 
 api_router.include_router(conversations.router, prefix="/conversations")
 
