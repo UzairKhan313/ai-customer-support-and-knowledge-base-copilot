@@ -113,6 +113,47 @@ export type ChatMessage = {
   created_at: string;
 };
 
+export type AssistantTone = "friendly" | "professional" | "concise" | "formal";
+export type AssistantAvatar = "sparkles" | "bot" | "headset" | "message" | "smile" | "zap";
+
+/** A configurable support assistant (M43). */
+export type Assistant = {
+  id: string;
+  name: string;
+  tone: AssistantTone;
+  instructions: string;
+  welcome_message: string;
+  theme_color: string; // "#rrggbb"
+  avatar: AssistantAvatar;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+/** What the editor sends (create, or update with only the changed fields). */
+export type AssistantInput = Pick<
+  Assistant,
+  "name" | "tone" | "instructions" | "welcome_message" | "theme_color" | "avatar"
+> & { is_default?: boolean };
+
+/** An assistant's widget key and the websites allowed to use it (M45). */
+export type ApiKey = {
+  public_key: string;
+  allowed_domains: string[];
+  updated_at: string;
+};
+
+/** GET /public/assistant: what the website widget looks like (M46). */
+export type WidgetConfig = Pick<Assistant, "id" | "name" | "welcome_message" | "theme_color" | "avatar">;
+
+/** POST /chat/ask and POST /assistants/preview */
+export type AskResult = {
+  answer: string;
+  citations: Citation[];
+  provider: string | null;
+  model: string | null;
+};
+
 /** One chunk in a retrieval log (M42): a snapshot, the chunk itself may be gone. */
 export type LoggedChunk = {
   rank: number;

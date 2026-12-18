@@ -349,3 +349,40 @@ def test_one_off_question_with_an_assistant(client, alice, llm):
 
     assert response.status_code == 200
     assert llm.system_prompts[0].startswith("You are Max,")
+
+
+# ---------- live preview (M44) ----------
+
+
+def test_preview_answers_with_unsaved_settings(client, alice, llm):
+    body = {
+        "question": "Can I return it?",
+        "name": "Draft Bot",
+        "tone": "formal",
+        "instructions": "Mention the 30-day limit first.",
+    }
+
+    response = client.post(f"{ASSISTANTS}/preview", headers=alice, json=body)
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "Within 30 days [1]."
+    assert response.json()["citations"][0]["document_title"] == "Return Policy"
+    prompt = llm.system_prompts[0]
+    assert prompt.startswith("You are Draft Bot,")
+    assert TONES[AssistantTone.FORMAL] in prompt
+    assert "Mention the 30-day limit first." in prompt
+    # Nothing saved: no new assistant, no conversation
+    assert len(client.get(ASSISTANTS, headers=alice).json()) == 1
+    assert client.get("/api/v1/conversations", headers=alice).json() == []
+
+
+def test_preview_is_for_admins_only(client, member, llm):
+    body = {"question": "Hi?", "name": "Draft Bot"}
+
+    assert client.post(f"{ASSISTANTS}/preview", headers=member, json=body).status_code == 403
+
+
+def test_preview_validates_the_draft(client, alice, llm):
+    body = {"question": "Hi?", "name": "  ", "tone": "formal"}
+
+    assert client.post(f"{ASSISTANTS}/preview", headers=alice, json=body).status_code == 422

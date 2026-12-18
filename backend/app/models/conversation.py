@@ -40,6 +40,9 @@ class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     assistant_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("assistants.id", ondelete="SET NULL"), index=True
     )
+    # Widget conversations (M46): the anonymous visitor's id, kept in their browser.
+    # Only that visitor can continue or read the conversation.
+    visitor_id: Mapped[str | None] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(200))  # first question, shortened
     # Sorts the conversation list (most recent activity first)
     last_message_at: Mapped[datetime] = mapped_column(

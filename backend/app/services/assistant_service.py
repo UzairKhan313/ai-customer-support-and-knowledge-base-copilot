@@ -9,6 +9,7 @@ from app.models.assistant import Assistant
 from app.models.conversation import Conversation
 from app.rag.prompts import Persona
 from app.schemas.assistant import AssistantCreate, AssistantUpdate
+from app.services.api_key_service import add_api_key
 
 DEFAULT_NAME = "Copilot"
 DEFAULT_WELCOME = "Hi! Ask me anything about our products and policies."
@@ -28,6 +29,7 @@ async def add_default_assistant(db: AsyncSession, organization_id: uuid.UUID) ->
     )
     db.add(assistant)
     await db.flush()
+    await add_api_key(db, assistant)  # its widget key (M45)
     return assistant
 
 
@@ -78,6 +80,7 @@ async def create_assistant(
     )
     db.add(assistant)
     await db.flush()
+    await add_api_key(db, assistant)  # its widget key (M45)
     if data.is_default:
         await _make_default(db, assistant)
     await db.commit()

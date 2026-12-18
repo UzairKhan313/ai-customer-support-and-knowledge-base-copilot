@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo Shop · widget test</title>
+    <!--
+      M48 test page: a plain website, served on ANOTHER port than the dashboard, so the
+      widget runs cross-origin exactly like it will on a customer's site.
+
+        (inside the frontend folder) python -m http.server 5500 --directory widget-test
+        open http://localhost:5500/?assistant=<assistant id>&key=<public key>
+
+      (The Install tab of an assistant builds that link for you.) Add "localhost" to the
+      assistant's websites first, or the chat is refused: that's the M45 check working.
+      Optional: &base=http://localhost:3000 (where widget.js is served) &color=%232563eb
+    -->
+    <style>
+      body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: #1c1917; background: #fafaf9; }
+      header { padding: 20px 32px; border-bottom: 1px solid #e7e5e4; background: #fff; font-weight: 700; }
+      main { max-width: 640px; padding: 48px 32px; }
+      h1 { margin: 0 0 12px; font-size: 32px; line-height: 1.2; }
+      code { background: #f5f5f4; padding: 2px 6px; border-radius: 4px; }
+      .missing { padding: 16px; border: 1px dashed #a8a29e; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <header>Demo Shop</header>
+    <main>
+      <h1>A plain website with the chat widget</h1>
+      <p>
+        This page knows nothing about the app except the one script tag below. Press the chat
+        button in the bottom corner and ask about something in your documents.
+      </p>
+      <p id="status"></p>
+    </main>
+    <script>
+      // Reads the assistant and key from this page's address, then adds the same
+      // <script> tag the Install tab gives you
+      var params = new URLSearchParams(location.search);
+      var assistant = params.get("assistant");
+      var key = params.get("key");
+      var status = document.getElementById("status");
+      if (!assistant || !key) {
+        status.className = "missing";
+        status.innerHTML =
+          "Open this page with <code>?assistant=&lt;id&gt;&amp;key=&lt;public key&gt;</code> " +
+          "(copy the link from the assistant's Install tab).";
+      } else {
+        var tag = document.createElement("script");
+        tag.src = (params.get("base") || "http://localhost:3000") + "/widget.js";
+        tag.setAttribute("data-assistant-id", assistant);
+        tag.setAttribute("data-key", key);
+        if (params.get("color")) tag.setAttribute("data-color", params.get("color"));
+        tag.defer = true;
+        document.body.appendChild(tag);
+        status.textContent = "Widget loaded from " + tag.src;
+      }
+    </script>
+  </body>
+</html>

@@ -2,9 +2,17 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from app.models.assistant import AssistantAvatar, AssistantTone
+from app.utils.domains import normalize_domain
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 WelcomeMessage = Annotated[
@@ -42,6 +50,15 @@ class AssistantUpdate(BaseModel):
     is_default: Literal[True] | None = None
 
 
+class AssistantPreviewRequest(BaseModel):
+    """M44: try a question with UNSAVED settings (the editor's live preview)."""
+
+    question: str = Field(min_length=1, max_length=2000)
+    name: Name
+    tone: AssistantTone = AssistantTone.FRIENDLY
+    instructions: Instructions = ""
+
+
 class AssistantRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -55,3 +72,24 @@ class AssistantRead(BaseModel):
     is_default: bool
     created_at: datetime
     updated_at: datetime
+
+
+# ---------- website access (M45) ----------
+
+
+class ApiKeyRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    public_key: str
+    allowed_domains: list[str]
+    updated_at: datetime
+
+
+class AllowedDomainsUpdate(BaseModel):
+    allowed_domains: list[str] = Field(max_length=20)
+
+    @field_validator("allowed_domains")
+    @classmethod
+    def normalize(cls, domains: list[str]) -> list[str]:
+        # "https://Shop.com/help" → "shop.com"; duplicates removed, order kept
+        return list(dict.fromkeys(normalize_domain(domain) for domain in domains))

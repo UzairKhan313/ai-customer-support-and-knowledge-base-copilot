@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M44 · Assistant Settings UI
+**Current module:** M49 · User Feedback
 **Last updated:** 2026-12-18
 
 ---
@@ -81,11 +81,13 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
 | M43 | Assistant Model & API | ✅ | 2026-12-18 | `assistants` table (migration `ee2405229629`: name, tone friendly/professional/concise/formal, company instructions, welcome message, theme colour, preset avatar; one default per org via partial unique index; existing orgs backfilled); default "Copilot" created with every org; `/assistants` CRUD (members read, admin+ write, default can't be deleted → 409); `conversations.assistant_id` (kept per conversation, default takes over if deleted); prompt = our rules first + tone + fenced company instructions; `assistant_id` on `/chat`, `/chat/stream`, `/chat/ask`; 28 tests |
-| M44 | Assistant Settings UI | ⬜ | | |
-| M45 | Public API Keys | ⬜ | | |
-| M46 | Public Chat API & Rate Limiting | ⬜ | | |
-| M47 | Embed Chat Page | ⬜ | | |
-| M48 | Widget Script | ⬜ | | |
+| M44 | Assistant Settings UI | ✅ | 2026-12-18 | `/assistants` list (icon on brand colour, default badge, tone, welcome) + `/assistants/new` and `/assistants/[id]` editor: name, icon (6 presets), colour (8 swatches + hex), welcome message, tone cards with sample sentences, instructions (counters, zod = backend rules); live widget preview that follows the form (readable text on any colour) + test questions answered with UNSAVED settings via new `POST /assistants/preview` (admin, nothing saved); make default / delete; read-only for members; 3 new backend tests |
+| M45 | Public API Keys | ✅ | 2026-12-18 | `api_keys` table (migration `9440138f8cbe`, backfills a key for every existing assistant): one public key `pk_…` per assistant + allowed websites (`*.example.com` covers subdomains); domains normalized/validated (`utils/domains.py`); key created with every assistant; `GET /assistants/{id}/api-key`, `POST …/regenerate`, `PUT …/allowed-domains` (admin) |
+| M46 | Public Chat API & Rate Limiting | ✅ | 2026-12-18 | `/public/assistant`, `/public/conversations/{id}/messages`, `/public/chat/stream` (X-Widget-Key, no login): website check via Origin, or `X-Embed-Parent` (from `location.ancestorOrigins`) when called from our embed page; anonymous visitors (`conversations.visitor_id`, channel WIDGET) only see their own conversation; Redis fixed-window limits 20/min per visitor + 60/min per IP → 429 + Retry-After (fails open without Redis); streaming shared with dashboard chat (`api/v1/streaming.py`); 31 tests (328 total) |
+| M47 | Embed Chat Page | ✅ | 2026-12-18 | `/embed/[assistantId]?key=` (noindex): assistant name, icon, colour, welcome; streaming answers with sources; conversation restored after reload (localStorage, memory fallback); new conversation; close button tells the parent page (postMessage, also on Escape); clear messages for refused websites / bad key / 429 / cut-off answers; chat parts shared with the M44 preview (`components/widget/`); React Query devtools hidden on /embed |
+| M48 | Widget Script | ✅ | 2026-12-18 | `public/widget.js`: one `<script>` tag (data-assistant-id, data-key, data-color, data-position); Shadow DOM so the site's CSS can't break it; bubble opens a lazily created iframe; Escape / close button; full screen on phones; reduced motion. Assistant page has an "Install on your website" tab: allowed websites, copy-paste snippet, public key (copy / new key), local test page `frontend/widget-test` (inside `frontend`: `python -m http.server 5500 --directory widget-test`; `npx serve` returned 404 for everything on Windows). Tested end-to-end in a browser |
+
+> 🏁 **Phase 5 complete — 2026-12-18**
 
 ## Phase 6 — Analytics & Feedback
 | Module | Name | Status | Completed on | Notes |
@@ -119,6 +121,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-18 | M45–M48 | A widget key is public by design (it sits in the website's HTML): protection = allowed websites + rate limits + only reading the knowledge base. The iframe runs on our domain, so the API sees our Origin → the embed page reports the real website from `location.ancestorOrigins`, which the framing page can't fake. Visitors are anonymous → a random visitor id in localStorage scopes their conversation | Migration must be applied (`alembic upgrade head`) or every assistant call fails. Fixed during E2E: React Query devtools covered the widget bubble (now hidden on /embed); Escape only worked when focus was on the website (the iframe now forwards it); bubble overlapped the full-screen chat on phones |
 | 2026-12-17 | M35 | SSE = one long HTTP response of `event:`/`data:` blocks; once the first byte is sent the status code is fixed → validate in dependencies, report later failures as an `error` event; yield-dependencies (DB session) stay open until the stream ends; stream raw tokens, send the cleaned text in `done` | Cold start: the first question after an API restart waits ≈ 2–4 s for the embedding model to load (warm: ≈ 0.4 s to first token) → warm it up at API startup. `test_invite_link_works_only_once` failed once (unrelated, code unchanged since M17) → re-run |
 | 2026-12-17 | M34 | Store citations as a snapshot, not FKs to chunks (chunks get deleted/re-processed); save the user's message before the slow/fallible LLM call; assigning func.now() to an ORM attribute expires it (lazy load → MissingGreenlet in async) → use Python datetimes | `api/v1/conversations.py` was missing (ImportError at startup) and `__all__` had a merged name; 500s until `alembic upgrade head` was run — tests use create_all, so they can't catch a missing migration |
 | 2026-12-17 | M33 | RAG = retrieve → numbered sources in the prompt → cite → map citations back; a fixed refusal sentence makes "I don't know" detectable; never hold a DB transaction during a slow external call; test the LLM path with a fake, then check the real model by hand | gpt-oss cites with 【1】 (OpenAI-style brackets) despite the prompt → citations were empty in the live test; fixed by normalizing to [n] + "plain square brackets" in the rules |

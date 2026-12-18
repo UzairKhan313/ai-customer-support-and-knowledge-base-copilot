@@ -35,6 +35,11 @@ async def close_queue() -> None:
         _pool = None
 
 
+def get_redis() -> ArqRedis | None:
+    """The shared Redis connection (an ArqRedis is a regular redis.asyncio client), if up."""
+    return _pool
+
+
 def _get_pool() -> ArqRedis:
     if _pool is None:
         raise QueueUnavailableError("The job queue is unavailable, please try again later")

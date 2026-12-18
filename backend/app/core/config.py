@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 30.0
     llm_max_retries: int = 2  # per provider, with backoff (429 / 5xx / timeouts)
 
+    # Public widget chat (M46): messages per minute, per visitor and per IP address
+    widget_rate_limit_per_visitor: int = 20
+    widget_rate_limit_per_ip: int = 60
+
     # Redis (job queue)
     redis_url: str = "redis://localhost:6379/0"
 

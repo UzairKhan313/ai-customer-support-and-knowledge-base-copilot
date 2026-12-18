@@ -29,12 +29,14 @@ async def create_conversation(
     title: str | None = None,
     channel: ConversationChannel = ConversationChannel.DASHBOARD,
     assistant_id: uuid.UUID | None = None,
+    visitor_id: str | None = None,
 ) -> Conversation:
     conversation = Conversation(
         organization_id=organization_id,
         user_id=user_id,
         channel=channel,
         assistant_id=assistant_id,
+        visitor_id=visitor_id,
         title=make_title(title or ""),
     )
     db.add(conversation)
@@ -65,6 +67,21 @@ async def get_conversation(
             Conversation.id == conversation_id,
             Conversation.organization_id == organization_id,
             Conversation.user_id == user_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def get_visitor_conversation(
+    db: AsyncSession, assistant_id: uuid.UUID, visitor_id: str, conversation_id: uuid.UUID
+) -> Conversation | None:
+    """A widget conversation, only for the visitor who started it with this assistant (M46)."""
+    result = await db.execute(
+        select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.assistant_id == assistant_id,
+            Conversation.visitor_id == visitor_id,
+            Conversation.channel == ConversationChannel.WIDGET,
         )
     )
     return result.scalar_one_or_none()
