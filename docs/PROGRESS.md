@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M54 · Retrieval Metrics
+**Current module:** LangSmith tracing (optional, before M55) → M55 · RAGAS Evaluation Runner
 **Last updated:** 2026-12-18
 
 ---
@@ -103,7 +103,7 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
 | M53 | Evaluation Dataset | ✅ | 2026-12-19 | `eval_datasets` + `eval_questions` (migration `9f1377d03da2`): question, expected answer, relevant document ids (plain list, so deleting a document never deletes a test question); names unique per workspace; CRUD under `/evaluation/datasets` (members read, admins write; documents checked to be this workspace's); CSV import by document TITLE, all or nothing with row-by-row problems; `/evaluation` pages: datasets list, add/edit/delete questions with document checkboxes, CSV import + template; 17 tests. LLM-generated questions (optional in the PRD) left out on purpose |
-| M54 | Retrieval Metrics | ⬜ | | |
+| M54 | Retrieval Metrics | ✅ | 2026-12-19 | `app/evaluation/retrieval_metrics.py` (pure math: hit, precision@k, recall@k, reciprocal rank → hit rate, MRR; a document counts once, at its best chunk's position) + 10 unit tests on hand-checkable examples; `retrieval_eval.py` runs each question through the SAME pipeline as the chat (rewrite off, no LLM); `POST /evaluation/datasets/{id}/retrieval-check` (choose hybrid / reranker / top k, nothing saved); "Search quality" card on the dataset page with the 4 scores and per-question found documents; 17 tests |
 | M55 | RAGAS Evaluation Runner | ⬜ | | |
 | M56 | Retrieval Comparison Experiments | ⬜ | | |
 | M57 | Live Hallucination Check | ⬜ | | |
@@ -123,6 +123,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-19 | M54 | Measure search alone first: the LLM can only answer from what search finds. Precision is "of what was found", so with very few documents in the knowledge base it can't be high | Hand-typed backend identical to the tested version (only final newlines missing); frontend written by me |
 | 2026-12-19 | M53 | An answer key must exist before anything can be graded; CSV import is all-or-nothing so a fixed file can be re-imported without duplicates; rows inserted in one transaction share now() → created_at numbered to keep the file's order | Hand-typed backend was correct but unformatted (ruff format not run) and the test file was missing → replaced with tested files; frontend written by me |
 | 2026-12-19 | M50–M52 | Flag at write time (one place, cheap reads) instead of recomputing in every analytics query; reranker relevance is 0–1 and comparable between questions, RRF scores aren't → low-confidence only with reranking on; "per day" must use the viewer's time zone (Postgres `timezone(tz, created_at)`); rates are `null`, not 0 %, when there's nothing to divide by | Tested with seeded data in a real browser. Same questions repeat in the unanswered list (grouping them = possible improvement) |
 | 2026-12-19 | M49 | URL includes the conversation so ownership is checked first (a message id alone would let anyone rate it); upsert = one statement, no race; new ORM objects get `feedback=None` so reading it never triggers an async lazy load; widget answers get their real id from the `done` event before they can be rated | Hand-copied backend: migration not created (table missing) and old imports left in public.py → replaced with tested files. Test messages inserted in one transaction got the same created_at (random order) → commit separately |

@@ -294,3 +294,24 @@ export type EvalQuestionInput = Pick<EvalQuestion, "question" | "expected_answer
 
 /** A 422 from the CSV import: nothing was imported, these rows need fixing. */
 export type ImportProblems = { message: string; problems: { row: number; message: string }[] };
+
+// ---------- M54: retrieval check ----------
+
+export type RetrievalCheckSettings = { use_keyword: boolean; use_rerank: boolean; top_k: number };
+
+export type RetrievalCheck = {
+  settings: RetrievalCheckSettings;
+  summary: { questions: number; hit_rate: number; precision: number; recall: number; mrr: number };
+  skipped: number; // questions without relevant documents
+  results: {
+    question_id: string;
+    question: string;
+    relevant_document_ids: string[];
+    found: { document_id: string; title: string; relevant: boolean }[];
+    hit: boolean;
+    precision: number;
+    recall: number;
+    reciprocal_rank: number;
+    first_relevant_rank: number | null;
+  }[];
+};

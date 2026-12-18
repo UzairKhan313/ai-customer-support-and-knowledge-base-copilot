@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { CsvImport } from "@/components/evaluation/csv-import";
 import { DatasetForm } from "@/components/evaluation/dataset-form";
 import { QuestionForm } from "@/components/evaluation/question-form";
+import { RetrievalCheck } from "@/components/evaluation/retrieval-check";
 import { useCurrentOrg } from "@/components/org/org-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -154,6 +155,8 @@ export function DatasetDetail({ datasetId }: { datasetId: string }) {
             )}
           </CardContent>
         </Card>
+
+        {count > 0 && <RetrievalCheck orgId={orgId} datasetId={datasetId} />}
 
         {canEdit && (
           <>

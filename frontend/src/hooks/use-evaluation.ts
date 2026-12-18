@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, orgHeaders } from "@/lib/api";
-import type { EvalDataset, EvalQuestion, EvalQuestionInput } from "@/types/api";
+import type {
+  EvalDataset,
+  EvalQuestion,
+  EvalQuestionInput,
+  RetrievalCheck,
+  RetrievalCheckSettings,
+} from "@/types/api";
 
 export const evaluationKeys = {
   datasets: (orgId: string) => ["orgs", orgId, "evaluation", "datasets"] as const,
@@ -116,5 +122,15 @@ export function useImportQuestions(orgId: string, datasetId: string) {
       });
     },
     onSuccess: refresh,
+  });
+}
+
+/** M54: search every question (no LLM, nothing saved) and score what was found. */
+export function useRetrievalCheck(orgId: string, datasetId: string) {
+  return useMutation({
+    mutationFn: (settings: RetrievalCheckSettings) =>
+      api.post<RetrievalCheck>(`/evaluation/datasets/${datasetId}/retrieval-check`, settings, {
+        headers: orgHeaders(orgId),
+      }),
   });
 }

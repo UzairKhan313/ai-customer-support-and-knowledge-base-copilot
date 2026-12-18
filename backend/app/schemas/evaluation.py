@@ -65,3 +65,55 @@ class EvalQuestionRead(BaseModel):
 
 class ImportResult(BaseModel):
     imported: int
+
+
+# ---------- M54: retrieval check ----------
+
+
+class RetrievalCheckRequest(BaseModel):
+    """Which search to test. Empty = the app's own settings (.env)."""
+
+    use_keyword: bool | None = None  # False = meaning (dense) search only, no hybrid
+    use_rerank: bool | None = None
+    top_k: int = Field(default=5, ge=1, le=20)  # results compared, like the chat's context
+
+
+class SearchSettings(BaseModel):
+    use_keyword: bool
+    use_rerank: bool
+    top_k: int
+
+
+class RetrievalSummaryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    questions: int
+    hit_rate: float
+    precision: float
+    recall: float
+    mrr: float
+
+
+class FoundDocumentRead(BaseModel):
+    document_id: uuid.UUID
+    title: str
+    relevant: bool
+
+
+class QuestionRetrievalRead(BaseModel):
+    question_id: uuid.UUID
+    question: str
+    relevant_document_ids: list[uuid.UUID]
+    found: list[FoundDocumentRead]
+    hit: bool
+    precision: float
+    recall: float
+    reciprocal_rank: float
+    first_relevant_rank: int | None
+
+
+class RetrievalCheckRead(BaseModel):
+    settings: SearchSettings
+    summary: RetrievalSummaryRead
+    skipped: int  # questions without relevant documents
+    results: list[QuestionRetrievalRead]

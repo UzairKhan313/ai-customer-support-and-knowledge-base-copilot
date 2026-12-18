@@ -8,7 +8,9 @@ import uuid
 from fastapi import APIRouter, HTTPException, Response, UploadFile, status
 
 from app.api.deps import AdminOrg, CurrentOrg
+from app.core.config import settings
 from app.core.database import DbSession
+from app.evaluation.retrieval_eval import evaluate_retrieval, search_config
 from app.models.evaluation import EvalDataset, EvalQuestion
 from app.schemas.evaluation import (
     EvalDatasetCreate,
@@ -18,6 +20,8 @@ from app.schemas.evaluation import (
     EvalQuestionRead,
     EvalQuestionUpdate,
     ImportResult,
+    RetrievalCheckRead,
+    RetrievalCheckRequest,
 )
 from app.services import evaluation_service
 from app.services.evaluation_service import (
@@ -192,3 +196,61 @@ async def import_questions(
         ) from None
     await db.commit()
     return {"imported": imported}
+
+
+# ---------- M54: how well does search find the right documents? ----------
+
+
+@router.post("/datasets/{dataset_id}/retrieval-check", response_model=RetrievalCheckRead)
+async def check_retrieval(
+    dataset_id: uuid.UUID, data: RetrievalCheckRequest, org: CurrentOrg, db: DbSession
+) -> dict:
+    """
+    Search every question (no LLM, nothing saved) and compare what was found with the
+    documents that contain the answer: hit rate, precision@k, recall@k and MRR.
+    """
+    dataset = await _dataset_or_404(db, org.organization.id, dataset_id)
+    questions = await evaluation_service.list_questions(db, dataset)
+    if not any(question.relevant_document_ids for question in questions):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Tick the documents that contain the answer on at least one question first",
+        )
+    config = search_config(
+        use_keyword=settings.keyword_search_enabled
+        if data.use_keyword is None
+        else data.use_keyword,
+        use_rerank=settings.rerank_enabled if data.use_rerank is None else data.use_rerank,
+        top_k=data.top_k,
+    )
+    evaluation = await evaluate_retrieval(db, org.organization.id, questions, config)
+    return {
+        "settings": {
+            "use_keyword": config.use_keyword,
+            "use_rerank": config.use_rerank,
+            "top_k": config.top_k,
+        },
+        "summary": evaluation.summary,
+        "skipped": evaluation.skipped,
+        "results": [
+            {
+                "question_id": result.question.id,
+                "question": result.question.question,
+                "relevant_document_ids": result.question.relevant_document_ids,
+                "found": [
+                    {
+                        "document_id": document.document_id,
+                        "title": document.title,
+                        "relevant": document.document_id in result.question.relevant_document_ids,
+                    }
+                    for document in result.found
+                ],
+                "hit": result.scores.hit == 1.0,
+                "precision": round(result.scores.precision, 4),
+                "recall": round(result.scores.recall, 4),
+                "reciprocal_rank": round(result.scores.reciprocal_rank, 4),
+                "first_relevant_rank": result.scores.first_relevant_rank,
+            }
+            for result in evaluation.results
+        ],
+    }
