@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.conversation import ConversationChannel, MessageRole
+from app.models.conversation import ConversationChannel, MessageRole, UnansweredReason
 from app.schemas.chat import CitationRead
 from app.schemas.feedback import FeedbackRead
 
@@ -36,6 +36,9 @@ class MessageRead(BaseModel):
     latency_ms: int | None
     created_at: datetime
     feedback: FeedbackRead | None = None  # M49: the rating of an answer, if any
+    # M50: the answer probably didn't help, and why (assistant messages only)
+    is_unanswered: bool = False
+    unanswered_reason: UnansweredReason | None = None
 
 
 class ChatRequest(BaseModel):

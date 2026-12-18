@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.conversation import Message
 from app.models.feedback import Feedback, FeedbackRating
+from app.services import unanswered
 
 
 async def rate(
@@ -32,9 +33,12 @@ async def rate(
     )
     # populate_existing: if this session already loaded the old rating, refresh it
     result = await db.scalars(statement, execution_options={"populate_existing": True})
-    return result.one()
+    feedback = result.one()
+    unanswered.after_rating(message, thumbs_down=rating == FeedbackRating.DOWN)  # M50
+    return feedback
 
 
 async def remove(db: AsyncSession, message: Message) -> None:
     """Pressing the same thumb again takes the rating back."""
     await db.execute(delete(Feedback).where(Feedback.message_id == message.id))
+    unanswered.after_rating(message, thumbs_down=False)  # M50

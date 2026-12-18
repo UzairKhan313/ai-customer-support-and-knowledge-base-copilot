@@ -122,7 +122,60 @@ export type ChatMessage = {
   latency_ms: number | null;
   created_at: string;
   feedback?: Feedback | null; // assistant messages only
+  // M50: the answer probably didn't help, and why (assistant messages only)
+  is_unanswered?: boolean;
+  unanswered_reason?: UnansweredReason | null;
 };
+
+// ---------- M50–M52: analytics ----------
+
+export type UnansweredReason = "no_answer" | "low_confidence" | "thumbs_down";
+export type ConversationChannel = "dashboard" | "widget";
+
+export type AnalyticsOverview = {
+  start: string;
+  end: string;
+  conversations: number;
+  questions: number;
+  answers: number;
+  unanswered: number;
+  unanswered_by_reason: Record<UnansweredReason, number>;
+  unanswered_rate: number | null; // 0–1; null when there were no answers
+  ratings: { up: number; down: number };
+  feedback_rate: number | null;
+  positive_rate: number | null;
+  avg_answer_ms: number | null;
+};
+
+export type DayCount = { day: string; questions: number; unanswered: number };
+
+export type UnansweredQuestion = {
+  message_id: string;
+  conversation_id: string;
+  channel: ConversationChannel;
+  question: string | null;
+  answer: string;
+  reason: UnansweredReason;
+  rating: FeedbackRating | null;
+  comment: string | null;
+  created_at: string;
+  can_open: boolean;
+};
+
+export type Page<T> = { items: T[]; total: number };
+
+export type ConversationSummary = {
+  id: string;
+  title: string;
+  channel: ConversationChannel;
+  assistant_name: string | null;
+  questions: number;
+  unanswered: number;
+  created_at: string;
+  last_message_at: string;
+};
+
+export type ConversationDetail = { conversation: ConversationSummary; messages: ChatMessage[] };
 
 export type AssistantTone = "friendly" | "professional" | "concise" | "formal";
 export type AssistantAvatar = "sparkles" | "bot" | "headset" | "message" | "smile" | "zap";

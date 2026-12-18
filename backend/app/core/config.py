@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     widget_rate_limit_per_visitor: int = 20
     widget_rate_limit_per_ip: int = 60
 
+    # Unanswered questions (M50): an answer whose BEST source scored below this reranker
+    # relevance (0–1) is flagged "low confidence". Only used when reranking is on (its
+    # scores are comparable between questions; hybrid/RRF scores aren't).
+    unanswered_min_relevance: float = 0.1
+
     # Redis (job queue)
     redis_url: str = "redis://localhost:6379/0"
 

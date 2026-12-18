@@ -101,10 +101,15 @@ async def retrieve_sources(
     return retrieval
 
 
+def is_no_answer(answer: str) -> bool:
+    """True for the fixed "I don't know" sentence (also inside a slightly longer reply)."""
+    return NO_ANSWER.rstrip(".").lower() in answer.lower()
+
+
 def finish_answer(raw_answer: str, chunks: list[RetrievedChunk]) -> tuple[str, list[Citation]]:
     """Clean the model's text and map its [n] markers back to the sources."""
     answer = normalize_citations(raw_answer).strip()
-    if NO_ANSWER.rstrip(".").lower() in answer.lower():
+    if is_no_answer(answer):
         return answer, []  # "I don't know" cites nothing
     return answer, [_citation(n, chunks[n - 1]) for n in cited_numbers(answer, len(chunks))]
 

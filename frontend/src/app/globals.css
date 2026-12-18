@@ -76,6 +76,9 @@
   --radius: 0.625rem;
   /* Chat: the one accent, reserved for evidence (citations and sources, M36) */
   --evidence: oklch(0.511 0.096 186.4);
+  /* Analytics chart (M52): answered vs unanswered questions (validated pair, light) */
+  --viz-answered: #257de0;
+  --viz-unanswered: #f47230;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -88,6 +91,8 @@
 
 .dark {
   --evidence: oklch(0.704 0.14 182.5);
+  --viz-answered: #338ced;
+  --viz-unanswered: #e76624;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

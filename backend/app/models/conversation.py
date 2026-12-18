@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, false, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,6 +23,14 @@ class ConversationChannel(StrEnum):
 class MessageRole(StrEnum):
     USER = "user"
     ASSISTANT = "assistant"
+
+
+class UnansweredReason(StrEnum):
+    """M50: why an answer probably didn't help (a gap in the knowledge base)."""
+
+    NO_ANSWER = "no_answer"  # the assistant said "I don't know"
+    LOW_CONFIDENCE = "low_confidence"  # it answered, but from weakly matching sources
+    THUMBS_DOWN = "thumbs_down"  # the person rated it 👎
 
 
 class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -79,6 +87,9 @@ class Message(UUIDPrimaryKeyMixin, Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     prompt_tokens: Mapped[int | None] = mapped_column(Integer)
     completion_tokens: Mapped[int | None] = mapped_column(Integer)
+    # M50: assistant messages that probably didn't answer the question, and why
+    is_unanswered: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    unanswered_reason: Mapped[UnansweredReason | None] = mapped_column(str_enum(UnansweredReason))
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

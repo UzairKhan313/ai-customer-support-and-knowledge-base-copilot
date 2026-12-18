@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M50 · Unanswered Question Detection
+**Current module:** M53 · Evaluation Dataset
 **Last updated:** 2026-12-18
 
 ---
@@ -93,9 +93,11 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
 | M49 | User Feedback | ✅ | 2026-12-19 | `feedback` table (migration `375e0f8502e9`): one rating per answer (unique message_id, upsert with ON CONFLICT so double clicks can't make two rows), up/down + optional comment (👎 only, max 1000); `PUT/DELETE /conversations/{id}/messages/{id}/feedback` (own conversations) and `/public/...` (widget, own visitor_id); ratings returned on messages (`selectin` relationship) and shown again after reload; shared `FeedbackButtons` (👍 / 👎, 👎 asks "what was wrong?", same thumb again = take back, optimistic with rollback) in dashboard chat + widget; 16 tests |
-| M50 | Unanswered Question Detection | ⬜ | | |
-| M51 | Analytics API | ⬜ | | |
-| M52 | Analytics Dashboard | ⬜ | | |
+| M50 | Unanswered Question Detection | ✅ | 2026-12-19 | `messages.is_unanswered` + `unanswered_reason` (migration `3f03c172c32c`, backfills old answers from the refusal text, retrieval logs and 👎): `no_answer` ("I don't know"), `low_confidence` (best reranked source < `UNANSWERED_MIN_RELEVANCE` 0.1, only when reranking is on), `thumbs_down`; set when the answer is saved / when 👎 is pressed, cleared only if 👎 was the reason (`services/unanswered.py`); 7 tests |
+| M51 | Analytics API | ✅ | 2026-12-19 | `/analytics/overview` (conversations, questions, unanswered rate + by reason, 👍/👎, feedback & positive rate, avg answer time), `/analytics/timeseries` (every day, zeros filled), `/analytics/unanswered` (question found via correlated subquery, comment, reason filter, paging), `/analytics/conversations` (+ `/{id}`, website chats only: dashboard chats stay personal); date range in the viewer's time zone (`tz`), channel filter, max 366 days; 18 tests |
+| M52 | Analytics Dashboard | ✅ | 2026-12-19 | `/analytics`: channel switch + 7/30/90 days, 4 KPI cards, stacked "questions per day" bars (Recharts, answered/unanswered, validated colour pair, tooltip, table view), unanswered questions list (reason badges, visitor comments, Add document / Open conversation, paging); `/conversations` browser (website chats, "with unanswered" filter) + read-only transcript with ratings and flags. `npm install recharts` |
+
+> 🏁 **Phase 6 complete — 2026-12-19**
 
 ## Phase 7 — RAG Evaluation
 | Module | Name | Status | Completed on | Notes |
@@ -121,6 +123,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-19 | M50–M52 | Flag at write time (one place, cheap reads) instead of recomputing in every analytics query; reranker relevance is 0–1 and comparable between questions, RRF scores aren't → low-confidence only with reranking on; "per day" must use the viewer's time zone (Postgres `timezone(tz, created_at)`); rates are `null`, not 0 %, when there's nothing to divide by | Tested with seeded data in a real browser. Same questions repeat in the unanswered list (grouping them = possible improvement) |
 | 2026-12-19 | M49 | URL includes the conversation so ownership is checked first (a message id alone would let anyone rate it); upsert = one statement, no race; new ORM objects get `feedback=None` so reading it never triggers an async lazy load; widget answers get their real id from the `done` event before they can be rated | Hand-copied backend: migration not created (table missing) and old imports left in public.py → replaced with tested files. Test messages inserted in one transaction got the same created_at (random order) → commit separately |
 | 2026-12-18 | M45–M48 | A widget key is public by design (it sits in the website's HTML): protection = allowed websites + rate limits + only reading the knowledge base. The iframe runs on our domain, so the API sees our Origin → the embed page reports the real website from `location.ancestorOrigins`, which the framing page can't fake. Visitors are anonymous → a random visitor id in localStorage scopes their conversation | Migration must be applied (`alembic upgrade head`) or every assistant call fails. Fixed during E2E: React Query devtools covered the widget bubble (now hidden on /embed); Escape only worked when focus was on the website (the iframe now forwards it); bubble overlapped the full-screen chat on phones |
 | 2026-12-17 | M35 | SSE = one long HTTP response of `event:`/`data:` blocks; once the first byte is sent the status code is fixed → validate in dependencies, report later failures as an `error` event; yield-dependencies (DB session) stay open until the stream ends; stream raw tokens, send the cleaned text in `done` | Cold start: the first question after an API restart waits ≈ 2–4 s for the embedding model to load (warm: ≈ 0.4 s to first token) → warm it up at API startup. `test_invite_link_works_only_once` failed once (unrelated, code unchanged since M17) → re-run |
