@@ -94,6 +94,13 @@ class Settings(BaseSettings):
     eval_max_questions: int = 50  # per run: protects the free LLM quota
     eval_pause_seconds: float = 2.0  # between questions: stay under requests-per-minute limits
 
+    # Live hallucination check (M57): after each answer, the worker asks the LLM whether
+    # every claim is backed by the sources. One extra LLM call per answer: switch it off
+    # if the free quota runs low. An answer whose share of supported claims is below
+    # hallucination_flag_below is flagged (1.0 = flag as soon as one claim isn't supported).
+    hallucination_check_enabled: bool = True
+    hallucination_flag_below: float = 1.0
+
     # Redis (job queue)
     redis_url: str = "redis://localhost:6379/0"
 

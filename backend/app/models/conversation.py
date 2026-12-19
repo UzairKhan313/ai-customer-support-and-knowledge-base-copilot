@@ -3,7 +3,17 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, false, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    false,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,6 +41,15 @@ class UnansweredReason(StrEnum):
     NO_ANSWER = "no_answer"  # the assistant said "I don't know"
     LOW_CONFIDENCE = "low_confidence"  # it answered, but from weakly matching sources
     THUMBS_DOWN = "thumbs_down"  # the person rated it 👎
+
+
+class FaithfulnessCheck(StrEnum):
+    """M57: is every claim of an answer backed by its sources? Checked by the worker."""
+
+    PENDING = "pending"  # queued, the worker hasn't checked it yet
+    SUPPORTED = "supported"  # every claim is in the sources
+    UNSUPPORTED = "unsupported"  # some claims aren't: possibly made up (flagged)
+    FAILED = "failed"  # the check itself didn't work (LLM down, unreadable reply)
 
 
 class Conversation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -90,6 +109,14 @@ class Message(UUIDPrimaryKeyMixin, Base):
     # M50: assistant messages that probably didn't answer the question, and why
     is_unanswered: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     unanswered_reason: Mapped[UnansweredReason | None] = mapped_column(str_enum(UnansweredReason))
+    # M57: the live hallucination check. NULL = not checked (switched off, "I don't know",
+    # no sources). The score is the share of supported claims (NULL if it made none).
+    faithfulness_check: Mapped[FaithfulnessCheck | None] = mapped_column(
+        str_enum(FaithfulnessCheck), index=True
+    )
+    faithfulness_score: Mapped[float | None] = mapped_column(Float)
+    # The claims the sources don't back, shown to the team under the answer
+    unsupported_claims: Mapped[list[str] | None] = mapped_column(JSONB)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

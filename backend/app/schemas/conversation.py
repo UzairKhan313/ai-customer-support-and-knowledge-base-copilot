@@ -3,7 +3,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.conversation import ConversationChannel, MessageRole, UnansweredReason
+from app.models.conversation import (
+    ConversationChannel,
+    FaithfulnessCheck,
+    MessageRole,
+    UnansweredReason,
+)
 from app.schemas.chat import CitationRead
 from app.schemas.feedback import FeedbackRead
 
@@ -39,6 +44,10 @@ class MessageRead(BaseModel):
     # M50: the answer probably didn't help, and why (assistant messages only)
     is_unanswered: bool = False
     unanswered_reason: UnansweredReason | None = None
+    # M57: the live hallucination check (None = not checked)
+    faithfulness_check: FaithfulnessCheck | None = None
+    faithfulness_score: float | None = None
+    unsupported_claims: list[str] | None = None
 
 
 class ChatRequest(BaseModel):

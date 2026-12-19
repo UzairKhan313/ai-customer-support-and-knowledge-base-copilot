@@ -5,12 +5,20 @@ from app.models.chunk import DocumentChunk
 from app.models.conversation import (
     Conversation,
     ConversationChannel,
+    FaithfulnessCheck,
     Message,
     MessageRole,
     UnansweredReason,
 )
 from app.models.document import Document, DocumentSourceType, DocumentStatus
-from app.models.evaluation import EvalDataset, EvalQuestion, EvalResult, EvalRun, EvalRunStatus
+from app.models.evaluation import (
+    EvalDataset,
+    EvalExperiment,
+    EvalQuestion,
+    EvalResult,
+    EvalRun,
+    EvalRunStatus,
+)
 from app.models.feedback import Feedback, FeedbackRating
 from app.models.invitation import Invitation
 from app.models.membership import MemberRole, Membership
@@ -36,6 +44,7 @@ __all__ = [
     "DocumentChunk",
     "Conversation",
     "ConversationChannel",
+    "FaithfulnessCheck",
     "Message",
     "MessageRole",
     "UnansweredReason",
@@ -47,4 +56,5 @@ __all__ = [
     "EvalRun",
     "EvalRunStatus",
     "EvalResult",
+    "EvalExperiment",
 ]

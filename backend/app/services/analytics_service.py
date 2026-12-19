@@ -16,6 +16,7 @@ from app.models.assistant import Assistant
 from app.models.conversation import (
     Conversation,
     ConversationChannel,
+    FaithfulnessCheck,
     Message,
     MessageRole,
     UnansweredReason,
@@ -207,12 +208,15 @@ async def unanswered_questions(
 
 
 def _summaries(organization_id: uuid.UUID) -> Select:
-    """Website conversations with their number of questions and unanswered answers."""
+    """Website conversations: number of questions, unanswered and possibly made-up answers."""
     stats = (
         select(
             Message.conversation_id,
             func.count().filter(Message.role == MessageRole.USER).label("questions"),
             func.count().filter(Message.is_unanswered).label("unanswered"),
+            func.count()
+            .filter(Message.faithfulness_check == FaithfulnessCheck.UNSUPPORTED)
+            .label("unsupported"),  # M57
         )
         .where(Message.organization_id == organization_id)
         .group_by(Message.conversation_id)
@@ -224,6 +228,7 @@ def _summaries(organization_id: uuid.UUID) -> Select:
             Assistant.name.label("assistant_name"),
             func.coalesce(stats.c.questions, 0).label("questions"),
             func.coalesce(stats.c.unanswered, 0).label("unanswered"),
+            func.coalesce(stats.c.unsupported, 0).label("unsupported"),
         )
         .outerjoin(stats, stats.c.conversation_id == Conversation.id)
         .outerjoin(Assistant, Assistant.id == Conversation.assistant_id)
@@ -244,6 +249,7 @@ def _summary(row) -> dict:
         "assistant_name": row.assistant_name,
         "questions": row.questions,
         "unanswered": row.unanswered,
+        "unsupported": row.unsupported,
         "created_at": conversation.created_at,
         "last_message_at": conversation.last_message_at,
     }

@@ -81,8 +81,10 @@ def build_context(chunks: Sequence[RetrievedChunk], max_chars: int) -> list[Retr
     return context
 
 
-def _trace_summary(result: "RetrievalResult") -> dict:
+def _trace_summary(result: "RetrievalResult | None") -> dict:
     """What LangSmith shows for a search: the query, the sources found and the timings."""
+    if result is None:  # the search failed: LangSmith records the error itself
+        return {}
     return {
         "search_query": result.search_query,
         "config": result.config.__dict__,

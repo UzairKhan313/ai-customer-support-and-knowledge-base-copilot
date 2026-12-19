@@ -74,6 +74,7 @@ class ConversationSummary(BaseModel):
     assistant_name: str | None  # None if that assistant was deleted
     questions: int
     unanswered: int
+    unsupported: int = 0  # M57: answers flagged by the hallucination check
     created_at: datetime
     last_message_at: datetime
 

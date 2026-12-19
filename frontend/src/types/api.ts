@@ -125,7 +125,14 @@ export type ChatMessage = {
   // M50: the answer probably didn't help, and why (assistant messages only)
   is_unanswered?: boolean;
   unanswered_reason?: UnansweredReason | null;
+  // M57: the live hallucination check (null = not checked)
+  faithfulness_check?: FaithfulnessCheck | null;
+  faithfulness_score?: number | null;
+  unsupported_claims?: string[] | null;
 };
+
+/** M57: is every claim of an answer backed by its sources? Checked by the worker. */
+export type FaithfulnessCheck = "pending" | "supported" | "unsupported" | "failed";
 
 // ---------- M50–M52: analytics ----------
 
@@ -171,6 +178,7 @@ export type ConversationSummary = {
   assistant_name: string | null;
   questions: number;
   unanswered: number;
+  unsupported: number; // M57: answers flagged by the hallucination check
   created_at: string;
   last_message_at: string;
 };
@@ -372,3 +380,25 @@ export type EvalResult = {
 };
 
 export type EvalRunDetail = { run: EvalRun; dataset_name: string; results: EvalResult[] };
+
+// ---------- M56: experiments ----------
+
+export type SetupKey = "dense" | "hybrid" | "hybrid_rerank";
+
+export type ExperimentSetup = {
+  key: SetupKey;
+  label: string;
+  settings: RetrievalCheckSettings;
+  retrieval: RetrievalCheck["summary"] | null; // null: no question has relevant documents
+  run: EvalRun | null; // when the answers are graded too
+};
+
+export type Experiment = {
+  id: string;
+  dataset_id: string;
+  dataset_name?: string | null;
+  top_k: number;
+  grade_answers: boolean;
+  created_at: string;
+  setups: ExperimentSetup[];
+};

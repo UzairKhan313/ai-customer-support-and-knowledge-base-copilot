@@ -9,6 +9,7 @@ import { useCurrentOrg } from "@/components/org/org-provider";
 import { useBrowseConversation } from "@/hooks/use-analytics";
 import { ApiError } from "@/lib/api";
 import { formatWhen } from "@/lib/analytics";
+import { flaggedClaims } from "@/lib/citations";
 import type { ChatMessage } from "@/types/api";
 
 /** M52: one website conversation, read-only, with what was flagged and how it was rated. */
@@ -49,6 +50,7 @@ export function ConversationTranscript({ conversationId }: { conversationId: str
         {conversation.assistant_name && ` · answered by ${conversation.assistant_name}`}
         {" · "}started <time dateTime={conversation.created_at}>{formatWhen(conversation.created_at)}</time>
         {conversation.unanswered > 0 && ` · ${conversation.unanswered} unanswered`}
+        {conversation.unsupported > 0 && ` · ${conversation.unsupported} possibly unsupported`}
       </p>
 
       <div className="mt-8 grid gap-8">
@@ -61,6 +63,7 @@ export function ConversationTranscript({ conversationId }: { conversationId: str
               text={message.content}
               citations={message.citations}
               meta={formatWhen(message.created_at)}
+              unsupportedClaims={flaggedClaims(message)}
               feedback={
                 message.feedback || message.unanswered_reason ? <AnswerReview message={message} /> : undefined
               }

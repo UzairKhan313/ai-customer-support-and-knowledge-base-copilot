@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { CsvImport } from "@/components/evaluation/csv-import";
 import { DatasetForm } from "@/components/evaluation/dataset-form";
 import { EvalRuns } from "@/components/evaluation/eval-runs";
+import { Experiments } from "@/components/evaluation/experiments";
 import { QuestionForm } from "@/components/evaluation/question-form";
 import { RetrievalCheck } from "@/components/evaluation/retrieval-check";
 import { useCurrentOrg } from "@/components/org/org-provider";
@@ -160,6 +161,9 @@ export function DatasetDetail({ datasetId }: { datasetId: string }) {
         {count > 0 && <RetrievalCheck orgId={orgId} datasetId={datasetId} />}
         {count > 0 && (
           <EvalRuns orgId={orgId} datasetId={datasetId} questionCount={count} canEdit={canEdit} />
+        )}
+        {count > 0 && (
+          <Experiments orgId={orgId} datasetId={datasetId} questionCount={count} canEdit={canEdit} />
         )}
 
         {canEdit && (

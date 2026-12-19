@@ -12,7 +12,13 @@ from app.core.config import settings
 from app.core.database import DbSession
 from app.core.queue import QueueUnavailableError, enqueue
 from app.evaluation.retrieval_eval import evaluate_retrieval, search_config
-from app.models.evaluation import EvalDataset, EvalQuestion, EvalRun, EvalRunStatus
+from app.models.evaluation import (
+    EvalDataset,
+    EvalExperiment,
+    EvalQuestion,
+    EvalRun,
+    EvalRunStatus,
+)
 from app.schemas.evaluation import (
     EvalDatasetCreate,
     EvalDatasetRead,
@@ -23,6 +29,8 @@ from app.schemas.evaluation import (
     EvalRunCreate,
     EvalRunDetail,
     EvalRunRead,
+    ExperimentCreate,
+    ExperimentRead,
     ImportResult,
     RetrievalCheckRead,
     RetrievalCheckRequest,
@@ -329,5 +337,97 @@ async def delete_run(run_id: uuid.UUID, org: AdminOrg, db: DbSession) -> Respons
     if run.status in (EvalRunStatus.QUEUED, EvalRunStatus.RUNNING):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Wait until the run has finished")
     await db.delete(run)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- M56: experiments (search setups side by side) ----------
+
+
+def _experiment_read(experiment: EvalExperiment, runs: dict[str, EvalRun]) -> dict:
+    return {
+        "id": experiment.id,
+        "dataset_id": experiment.dataset_id,
+        "top_k": experiment.top_k,
+        "grade_answers": experiment.grade_answers,
+        "created_at": experiment.created_at,
+        "setups": [{**setup, "run": runs.get(setup["key"])} for setup in experiment.setups],
+    }
+
+
+@router.post(
+    "/datasets/{dataset_id}/experiments",
+    response_model=ExperimentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def start_experiment(
+    dataset_id: uuid.UUID, data: ExperimentCreate, org: AdminOrg, db: DbSession
+) -> dict:
+    """
+    Compare search setups on this dataset. The search scores come back at once; with
+    `grade_answers`, the answers are graded in the worker, one setup after another.
+    """
+    dataset = await _dataset_or_404(db, org.organization.id, dataset_id)
+    try:
+        experiment, runs = await evaluation_service.create_experiment(
+            db,
+            dataset,
+            data.setups,
+            data.top_k,
+            grade_answers=data.grade_answers,
+            max_questions=settings.eval_max_questions,
+        )
+    except RunInProgressError:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="An evaluation is already running in this workspace. Wait for it to finish.",
+        ) from None
+    except NothingToEvaluateError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from None
+    await db.commit()
+    if runs:
+        try:
+            await enqueue("run_experiment_task", str(experiment.id))
+        except QueueUnavailableError as error:
+            await db.delete(experiment)  # its runs go with it (ON DELETE CASCADE)
+            await db.commit()
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from None
+    return _experiment_read(experiment, {run.setup_key: run for run in runs})
+
+
+@router.get("/datasets/{dataset_id}/experiments", response_model=list[ExperimentRead])
+async def list_experiments(dataset_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> list[dict]:
+    dataset = await _dataset_or_404(db, org.organization.id, dataset_id)
+    experiments = await evaluation_service.list_experiments(db, dataset)
+    runs = await evaluation_service.experiment_runs(db, [e.id for e in experiments])
+    return [_experiment_read(e, runs.get(e.id, {})) for e in experiments]
+
+
+@router.get("/experiments/{experiment_id}", response_model=ExperimentRead)
+async def get_experiment(experiment_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> dict:
+    found = await evaluation_service.get_experiment(db, org.organization.id, experiment_id)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Experiment not found")
+    experiment, dataset_name = found
+    runs = await evaluation_service.experiment_runs(db, [experiment.id])
+    return {
+        **_experiment_read(experiment, runs.get(experiment.id, {})),
+        "dataset_name": dataset_name,
+    }
+
+
+@router.delete("/experiments/{experiment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_experiment(experiment_id: uuid.UUID, org: AdminOrg, db: DbSession) -> Response:
+    found = await evaluation_service.get_experiment(db, org.organization.id, experiment_id)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Experiment not found")
+    experiment, _ = found
+    runs = await evaluation_service.experiment_runs(db, [experiment.id])
+    if any(
+        run.status in (EvalRunStatus.QUEUED, EvalRunStatus.RUNNING)
+        for run in runs.get(experiment.id, {}).values()
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Wait until its runs have finished")
+    await db.delete(experiment)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

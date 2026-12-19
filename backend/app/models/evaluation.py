@@ -4,6 +4,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -70,6 +71,27 @@ class EvalRunStatus(StrEnum):
     FAILED = "failed"
 
 
+class EvalExperiment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """
+    M56: the same dataset searched with several setups (meaning only, hybrid, + reranker),
+    compared side by side. The search scores are computed at once (no LLM, free); with
+    `grade_answers`, each setup also gets an evaluation run (M55), run one after another.
+    """
+
+    __tablename__ = "eval_experiments"
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    dataset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("eval_datasets.id", ondelete="CASCADE"), index=True
+    )
+    top_k: Mapped[int] = mapped_column(Integer)
+    # In order: [{"key": "hybrid", "label": "Hybrid", "settings": {...}, "retrieval": {...}}]
+    setups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    grade_answers: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class EvalRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """
     M55: one evaluation of a dataset: every question answered by the assistant, then graded
@@ -96,6 +118,11 @@ class EvalRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     error: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # M56: set when the run is one setup of an experiment (deleted with the experiment)
+    experiment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("eval_experiments.id", ondelete="CASCADE"), index=True
+    )
+    setup_key: Mapped[str | None] = mapped_column(String(40))
 
 
 class EvalResult(UUIDPrimaryKeyMixin, Base):

@@ -1,5 +1,7 @@
 # AI Customer Support & Knowledge Base Copilot
 
+[![CI](https://github.com/UzairKhan313/ai-customer-support-and-knowledge-base-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/UzairKhan313/ai-customer-support-and-knowledge-base-copilot/actions/workflows/ci.yml)
+
 A multi-tenant SaaS platform where businesses create AI support assistants
 grounded in their own documents, using an advanced RAG pipeline
 (hybrid search, reranking, citations) and embedded on any website.
@@ -49,9 +51,15 @@ uv run arq app.workers.main.WorkerSettings --watch app
 ```
 Tests and lint:
 ```bash
-uv run pytest
+uv run pytest                       # needs Postgres running (uses its own copilot_test database)
+uv run pytest --cov                 # + coverage report: which lines the tests never ran
 uv run ruff check . && uv run ruff format .
 ```
+Tests use fake LLMs, so they never spend your Groq/Gemini quota. Tests that need Redis,
+object storage or a downloaded model skip themselves when it isn't available.
+
+The same checks run on GitHub for every push (`.github/workflows/ci.yml`): backend lint +
+tests, and frontend lint + type check + production build. The badge above shows the result.
 
 
 

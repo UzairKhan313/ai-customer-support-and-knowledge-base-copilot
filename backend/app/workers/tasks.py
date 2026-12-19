@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.database import AsyncSessionLocal
 from app.evaluation import ragas_runner
-from app.services import ingestion_service
+from app.services import hallucination_check, ingestion_service
 
 logger = logging.getLogger(__name__)
 
@@ -37,3 +37,16 @@ async def run_evaluation_task(ctx: dict[str, Any], run_id: str) -> str:
     async with AsyncSessionLocal() as db:
         status = await ragas_runner.run_evaluation(db, uuid.UUID(run_id))
     return status.value if status else "deleted"
+
+
+async def run_experiment_task(ctx: dict[str, Any], experiment_id: str) -> str:
+    """Grade every setup of an experiment, one after another (M56). Enqueued by the API."""
+    statuses = await ragas_runner.run_experiment(AsyncSessionLocal, uuid.UUID(experiment_id))
+    return ", ".join(status.value if status else "deleted" for status in statuses)
+
+
+async def check_faithfulness_task(ctx: dict[str, Any], message_id: str, sources: list[str]) -> str:
+    """Is every claim of a fresh answer backed by its sources? (M57) Enqueued after answering."""
+    async with AsyncSessionLocal() as db:
+        verdict = await hallucination_check.check_message(db, uuid.UUID(message_id), sources)
+    return verdict.value if verdict else "skipped"

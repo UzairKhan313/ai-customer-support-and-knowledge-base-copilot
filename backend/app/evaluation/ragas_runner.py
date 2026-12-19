@@ -186,3 +186,33 @@ async def run_evaluation(
     run.finished_at = datetime.now(UTC)
     await db.commit()
     return run.status
+
+
+async def run_experiment(
+    session_factory, experiment_id: uuid.UUID, *, pause_seconds: float | None = None, **options
+) -> list[EvalRunStatus | None]:
+    """
+    M56: an experiment's runs, ONE AFTER ANOTHER (never in parallel: free-tier limits).
+    Each run gets its own database session, like separate jobs.
+    """
+    async with session_factory() as db:
+        run_ids = list(
+            await db.scalars(
+                select(EvalRun.id)
+                .where(
+                    EvalRun.experiment_id == experiment_id,
+                    EvalRun.status == EvalRunStatus.QUEUED,
+                )
+                .order_by(EvalRun.created_at, EvalRun.id)
+            )
+        )
+    pause = settings.eval_pause_seconds if pause_seconds is None else pause_seconds
+    statuses = []
+    for index, run_id in enumerate(run_ids):
+        if index and pause:
+            await asyncio.sleep(pause)
+        async with session_factory() as db:
+            statuses.append(
+                await run_evaluation(db, run_id, pause_seconds=pause_seconds, **options)
+            )
+    return statuses

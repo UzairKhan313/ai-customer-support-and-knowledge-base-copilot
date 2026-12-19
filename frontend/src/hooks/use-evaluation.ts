@@ -7,8 +7,10 @@ import type {
   EvalQuestionInput,
   EvalRun,
   EvalRunDetail,
+  Experiment,
   RetrievalCheck,
   RetrievalCheckSettings,
+  SetupKey,
 } from "@/types/api";
 
 export const evaluationKeys = {
@@ -19,6 +21,10 @@ export const evaluationKeys = {
   runs: (orgId: string, datasetId: string) =>
     ["orgs", orgId, "evaluation", "datasets", datasetId, "runs"] as const,
   run: (orgId: string, runId: string) => ["orgs", orgId, "evaluation", "runs", runId] as const,
+  experiments: (orgId: string, datasetId: string) =>
+    ["orgs", orgId, "evaluation", "datasets", datasetId, "experiments"] as const,
+  experiment: (orgId: string, id: string) =>
+    ["orgs", orgId, "evaluation", "experiments", id] as const,
 };
 
 const RUN_POLL_MS = 3000;
@@ -185,6 +191,58 @@ export function useDeleteRun(orgId: string, datasetId: string) {
     onSuccess: (_, runId) => {
       queryClient.removeQueries({ queryKey: evaluationKeys.run(orgId, runId) });
       void queryClient.invalidateQueries({ queryKey: evaluationKeys.runs(orgId, datasetId) });
+    },
+  });
+}
+
+// ---------- M56: experiments ----------
+
+const experimentActive = (experiment: Experiment) =>
+  experiment.setups.some((setup) => setup.run && isActive(setup.run));
+
+export function useExperiments(orgId: string, datasetId: string) {
+  return useQuery({
+    queryKey: evaluationKeys.experiments(orgId, datasetId),
+    queryFn: () =>
+      api.get<Experiment[]>(`/evaluation/datasets/${datasetId}/experiments`, {
+        headers: orgHeaders(orgId),
+      }),
+    refetchInterval: (query) => (query.state.data?.some(experimentActive) ? RUN_POLL_MS : false),
+  });
+}
+
+export function useExperiment(orgId: string, experimentId: string) {
+  return useQuery({
+    queryKey: evaluationKeys.experiment(orgId, experimentId),
+    queryFn: () =>
+      api.get<Experiment>(`/evaluation/experiments/${experimentId}`, { headers: orgHeaders(orgId) }),
+    refetchInterval: (query) =>
+      query.state.data && experimentActive(query.state.data) ? RUN_POLL_MS : false,
+  });
+}
+
+export type ExperimentInput = { setups: SetupKey[]; top_k: number; grade_answers: boolean };
+
+export function useStartExperiment(orgId: string, datasetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ExperimentInput) =>
+      api.post<Experiment>(`/evaluation/datasets/${datasetId}/experiments`, input, {
+        headers: orgHeaders(orgId),
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: evaluationKeys.experiments(orgId, datasetId) }),
+  });
+}
+
+export function useDeleteExperiment(orgId: string, datasetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (experimentId: string) =>
+      api.delete(`/evaluation/experiments/${experimentId}`, { headers: orgHeaders(orgId) }),
+    onSuccess: (_, experimentId) => {
+      queryClient.removeQueries({ queryKey: evaluationKeys.experiment(orgId, experimentId) });
+      void queryClient.invalidateQueries({ queryKey: evaluationKeys.experiments(orgId, datasetId) });
     },
   });
 }

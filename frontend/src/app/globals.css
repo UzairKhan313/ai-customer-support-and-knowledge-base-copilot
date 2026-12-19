@@ -79,6 +79,10 @@
   /* Analytics chart (M52): answered vs unanswered questions (validated pair, light) */
   --viz-answered: #257de0;
   --viz-unanswered: #f47230;
+  /* Experiments (M56): one colour per search setup, in this fixed order (validated set) */
+  --viz-setup-1: #257de0;
+  --viz-setup-2: #f47230;
+  --viz-setup-3: #00b894;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -93,6 +97,9 @@
   --evidence: oklch(0.704 0.14 182.5);
   --viz-answered: #338ced;
   --viz-unanswered: #e76624;
+  --viz-setup-1: #338ced;
+  --viz-setup-2: #e76624;
+  --viz-setup-3: #00a888;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

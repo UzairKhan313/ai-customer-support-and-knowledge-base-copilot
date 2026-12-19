@@ -9,7 +9,13 @@ from app.core.logging import configure_logging
 from app.core.queue import redis_settings
 from app.core.tracing import configure_tracing
 from app.services.embeddings import get_embedding_service
-from app.workers.tasks import ingest_document_task, ping_task, run_evaluation_task
+from app.workers.tasks import (
+    check_faithfulness_task,
+    ingest_document_task,
+    ping_task,
+    run_evaluation_task,
+    run_experiment_task,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +42,10 @@ class WorkerSettings:
         ingest_document_task,
         # ~5 LLM calls per question, paced for free tiers: allow up to an hour
         func(run_evaluation_task, timeout=3600, max_tries=1),
+        # An experiment = up to 3 such runs, one after another
+        func(run_experiment_task, timeout=3 * 3600, max_tries=1),
+        # One judge call after each answer (M57). No retry: an unchecked answer is fine
+        func(check_faithfulness_task, timeout=120, max_tries=1),
     ]
     redis_settings = redis_settings()
     on_startup = startup

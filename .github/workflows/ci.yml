@@ -1,0 +1,122 @@
+# M59: automatic checks on every push and pull request.
+# Two jobs run in parallel on GitHub's free runners:
+#   backend   ruff (lint + format) and pytest with coverage, against real Postgres + Redis
+#   frontend  eslint, TypeScript and a production build of the Next.js app
+# No secrets are needed: tests use fake LLMs, and the passwords below exist only inside
+# the throwaway containers of this job.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # a "Run workflow" button on the Actions tab
+
+# A new push to the same branch cancels the run that's still going
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend · ruff + pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    # Same images as docker-compose.yml, started fresh for this job
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: copilot
+          POSTGRES_PASSWORD: copilot_ci_password
+          POSTGRES_DB: copilot
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U copilot -d copilot"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    # What .env provides locally. Object storage isn't started: its tests skip themselves
+    env:
+      DATABASE_URL: postgresql+asyncpg://copilot:copilot_ci_password@localhost:5432/copilot
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET_KEY: ci-only-secret-not-used-anywhere-else-0123456789
+      S3_ACCESS_KEY: ci-only
+      S3_SECRET_KEY: ci-only-secret
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install uv (and Python from .python-version)
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked # fails if uv.lock is out of date with pyproject.toml
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      # The embedding and reranker models (~150 MB) are downloaded once, then reused
+      - name: Cache the local AI models
+        uses: actions/cache@v5
+        with:
+          path: backend/models_cache
+          key: models-bge-small-en-v1.5-ms-marco-MiniLM-L-6-v2
+
+      - name: Create the test database
+        run: PGPASSWORD=copilot_ci_password psql -h localhost -U copilot -d copilot -c "CREATE DATABASE copilot_test"
+
+      - name: Tests with coverage
+        run: uv run pytest --cov --cov-report=term
+
+  frontend:
+    name: Frontend · eslint + types + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci # exactly what package-lock.json says
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+          NEXT_TELEMETRY_DISABLED: "1"

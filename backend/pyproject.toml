@@ -39,6 +39,7 @@ python-preference = "only-system"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -58,3 +59,17 @@ sqlalchemy = { url = "https://files.pythonhosted.org/packages/1d/b2/f7d6a749946b
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+# SQLAlchemy's async engine switches greenlets: without this, coverage loses track
+# after an `await db...` and reports covered lines as missed
+concurrency = ["thread", "greenlet"]
+# The ARQ worker's entry point and job wrappers run in a separate process
+omit = ["app/workers/main.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]

@@ -112,8 +112,8 @@ def run_in_db(client: TestClient):
 @pytest.fixture(autouse=True)
 def queued_jobs(monkeypatch) -> list[tuple]:
     """
-    Record the jobs the documents API enqueues instead of sending them to your dev Redis
-    (where a running worker would try to process test documents).
+    Record the jobs the documents API and the hallucination check (M57) enqueue instead
+    of sending them to your dev Redis (where a running worker would try to process them).
     """
     jobs: list[tuple] = []
 
@@ -122,6 +122,7 @@ def queued_jobs(monkeypatch) -> list[tuple]:
         return f"test-job-{len(jobs)}"
 
     monkeypatch.setattr("app.api.v1.documents.enqueue", _fake_enqueue)
+    monkeypatch.setattr("app.services.hallucination_check.enqueue", _fake_enqueue)
     return jobs
 
 

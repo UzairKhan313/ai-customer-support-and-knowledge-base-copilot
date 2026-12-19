@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, orgHeaders } from "@/lib/api";
+import { isBeingChecked } from "@/lib/citations";
 import type { ChatMessage, Conversation, Feedback, FeedbackChoice } from "@/types/api";
 
 export const conversationKeys = {
@@ -25,6 +26,8 @@ export function useMessages(orgId: string, conversationId: string | null) {
         headers: orgHeaders(orgId),
       }),
     enabled: conversationId !== null, // a new chat has no history to load
+    // M57: the worker checks each new answer a few seconds after it's given; poll until done
+    refetchInterval: (query) => (query.state.data?.some((m) => isBeingChecked(m)) ? 3000 : false),
   });
 }
 

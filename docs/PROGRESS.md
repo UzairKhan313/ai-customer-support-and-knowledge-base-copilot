@@ -2,8 +2,8 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M56 · Retrieval Comparison Experiments
-**Last updated:** 2026-12-18
+**Current module:** M61 · Documentation & Portfolio (M60 Deployment skipped)
+**Last updated:** 2026-12-19
 
 ---
 
@@ -105,15 +105,15 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M53 | Evaluation Dataset | ✅ | 2026-12-19 | `eval_datasets` + `eval_questions` (migration `9f1377d03da2`): question, expected answer, relevant document ids (plain list, so deleting a document never deletes a test question); names unique per workspace; CRUD under `/evaluation/datasets` (members read, admins write; documents checked to be this workspace's); CSV import by document TITLE, all or nothing with row-by-row problems; `/evaluation` pages: datasets list, add/edit/delete questions with document checkboxes, CSV import + template; 17 tests. LLM-generated questions (optional in the PRD) left out on purpose |
 | M54 | Retrieval Metrics | ✅ | 2026-12-19 | `app/evaluation/retrieval_metrics.py` (pure math: hit, precision@k, recall@k, reciprocal rank → hit rate, MRR; a document counts once, at its best chunk's position) + 10 unit tests on hand-checkable examples; `retrieval_eval.py` runs each question through the SAME pipeline as the chat (rewrite off, no LLM); `POST /evaluation/datasets/{id}/retrieval-check` (choose hybrid / reranker / top k, nothing saved); "Search quality" card on the dataset page with the 4 scores and per-question found documents; 17 tests |
 | M55 | RAGAS Evaluation Runner | ✅ | 2026-12-19 | Own implementation of the RAGAS paper's metrics (`app/evaluation/ragas_metrics.py`: faithfulness, answer relevancy, context precision, context recall; one JSON judge call each, via our LLM service so the Groq→Gemini fallback and LangSmith tracing apply) instead of the heavy `ragas` library; `eval_runs` + `eval_results` (migration `c3aedab31208`); worker task `run_evaluation_task` (1 h timeout, questions one at a time + `EVAL_PAUSE_SECONDS`, progress saved per question, a failed judge call loses only that score); one run at a time per workspace, max `EVAL_MAX_QUESTIONS` 50; API start/list/get/delete; "Answer quality" card + run report page (averages, per-question answer vs correct answer, claim ✓/✗, useful sources); 31 tests |
-| M56 | Retrieval Comparison Experiments | ⬜ | | |
-| M57 | Live Hallucination Check | ⬜ | | |
+| M56 | Retrieval Comparison Experiments | ✅ | 2026-12-19 | One click compares 2–3 search setups (Meaning only = dense, Hybrid, Hybrid + reranker) on a dataset: `eval_experiments` + `eval_runs.experiment_id/setup_key` (migration `9845fad6c624`); search scores (hit rate, MRR, precision, recall) computed instantly and free when the experiment is created; optional "also grade answers" queues one M55 run per setup, run one after another by `run_experiment_task` (3 h timeout); API create/list/get/delete; experiment page with a grouped bar chart, a score table marking the best setup, plain-language takeaways and per-setup answers; fixed a LangSmith warning when a search returned nothing; 15 tests |
+| M57 | Live Hallucination Check | ✅ | 2026-12-19 | After every answer (dashboard chat, streaming and widget) the worker runs the M55 faithfulness judge on the answer and the exact sources it was given (`app/services/hallucination_check.py`, task `check_faithfulness_task`, 2 min timeout, no retry); `messages.faithfulness_check` (pending / supported / unsupported / failed) + score + unsupported claims (migration `9fe269fb1bc5`); skipped for "I don't know", no sources, or `HALLUCINATION_CHECK_ENABLED=false`; flag threshold `HALLUCINATION_FLAG_BELOW` (default 1.0 = any unsupported claim); a queue outage never breaks a chat; dashboard: amber warning under the answer with the doubtful claims (chat polls until the check is done), "N possibly unsupported" in the conversations browser; never shown to website visitors; 14 tests |
 
 ## Phase 8 — Quality & Launch
 | Module | Name | Status | Completed on | Notes |
 |---|---|---|---|---|
-| M58 | Backend Tests | ⬜ | | |
-| M59 | CI Pipeline | ⬜ | | |
-| M60 | Deployment | ⬜ | | |
+| M58 | Backend Tests | ✅ | 2026-12-19 | Coverage measured with pytest-cov (`uv run pytest --cov`; config in pyproject, greenlet-aware so async SQLAlchemy code is counted correctly): 94% of `app/`. New: full login journey over HTTP with httpx `AsyncClient` (signup, login, /me, cookie flags, refresh rotation, stolen-token reuse ending every session, logout; 11 tests), health check incl. database down → 503, real Redis rate limiter; a JWT test no longer warns. Auth, tenant isolation, ingestion, fusion and metrics were already covered by earlier modules' tests; 493 tests in total |
+| M59 | CI Pipeline | ✅ | 2026-12-19 | `.github/workflows/ci.yml` on every push to main and every PR: backend job (uv, ruff check + format check, pytest with coverage against pgvector Postgres + Redis service containers, model cache) and frontend job (npm ci, eslint, `next typegen` + `tsc`, `next build`) in parallel; no secrets needed; CI badge in the README. Both jobs verified locally from a clean install before pushing |
+| M60 | Deployment | ⏭️ | | Skipped by choice: the project runs locally (docker compose + API + worker + frontend); no public demo for now |
 | M61 | Documentation & Portfolio | ⬜ | | 🏁 Portfolio milestone |
 
 ---
@@ -123,6 +123,10 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-19 | M59 | GitHub Actions CI: backend (ruff + pytest + coverage on real Postgres/Redis containers) and frontend (eslint + types + production build), in parallel, cancelled when a newer push arrives | `next build` type-checks only after route types exist → `next typegen` before `tsc`; checked that the Windows-made package-lock.json installs the Linux builds of Tailwind/SWC/lightningcss with `npm ci` |
+| 2026-12-19 | M58 | Most PRD test areas already had tests from their modules; this added coverage measurement and the missing HTTP auth journey | Coverage first said 84%: async SQLAlchemy switches greenlets, so coverage lost track after every `await db…` → `concurrency = ["thread", "greenlet"]` gives the real 94% |
+| 2026-12-19 | M57 | A check AFTER the answer (worker) instead of before: no extra waiting for customers, and a failed check can't break a chat. It's a warning for the team, not a filter | Tests now also record hallucination-check jobs instead of sending them to the dev Redis; the judge gets the sources the LLM actually saw, not only the cited ones |
+| 2026-12-19 | M56 | Search comparison is free and instant (no LLM); answer grading per setup is optional and reuses M55 runs | Written into the repo by me (no hand-typing this time) |
 | 2026-12-19 | M55 | Judge calls run one at a time (parallel hits free-tier RPM limits); scores are None (not 0) when they can't be measured, e.g. "I don't know" makes no claims; the judge's decisions are stored so a low score always has a reason | Hand-typed backend correct; only final newlines, one broken docstring and an unformatted migration → replaced with tested files; frontend written by me |
 | 2026-12-19 | Extra: LangSmith tracing | Optional, off by default (`LANGSMITH_TRACING` + `LANGSMITH_API_KEY`): `app/core/tracing.py` wraps the Groq/Gemini clients (`wrap_openai`, steps `llm:groq` / `llm:gemini`) and traces `retrieve` (query, sources + scores, timings); db/model objects never sent; `.env` decides, not a stray machine variable (`langsmith.configure(enabled=False)`); API + worker call `configure_tracing()`; 8 tests | Hand-typed: step 4 (llm.py) skipped, so LLM calls weren't traced; a stray comma in the worker; import order → replaced with tested files |
 | 2026-12-19 | M54 | Measure search alone first: the LLM can only answer from what search finds. Precision is "of what was found", so with very few documents in the knowledge base it can't be high | Hand-typed backend identical to the tested version (only final newlines missing); frontend written by me |

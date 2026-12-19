@@ -16,7 +16,7 @@ from app.models.conversation import Conversation
 from app.rag.answer import AnswerResult, answer_question
 from app.schemas.chat import AskRequest, AskResponse
 from app.schemas.conversation import ChatRequest, ChatResponse, MessageRead
-from app.services import assistant_service, conversation_service
+from app.services import assistant_service, conversation_service, hallucination_check
 from app.services.llm import LLMError
 
 logger = logging.getLogger(__name__)
@@ -83,6 +83,7 @@ async def chat(
         message_id=assistant_message.id,
     )
     await db.commit()
+    await hallucination_check.schedule(db, assistant_message, result)  # M57
     await db.refresh(user_message)
     await db.refresh(assistant_message)
     return ChatResponse(

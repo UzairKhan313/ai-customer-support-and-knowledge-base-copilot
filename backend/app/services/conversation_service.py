@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.conversation import Conversation, ConversationChannel, Message, MessageRole
 from app.rag.answer import AnswerResult
 from app.retrieval.rewriter import HistoryMessage
-from app.services import unanswered
+from app.services import hallucination_check, unanswered
 
 TITLE_MAX_CHARS = 80
 
@@ -166,6 +166,7 @@ async def add_assistant_message(
         feedback=None,
     )
     unanswered.flag(message, unanswered.reason_for_answer(result))  # M50
+    hallucination_check.mark_pending(message, result)  # M57: checked by the worker
     db.add(message)
     conversation.last_message_at = datetime.now(UTC)
     await db.flush()

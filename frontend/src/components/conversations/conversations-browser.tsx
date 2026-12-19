@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRightIcon, GlobeIcon } from "lucide-react";
+import { ChevronRightIcon, GlobeIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -95,6 +95,15 @@ export function ConversationsBrowser() {
                       {conversation.unanswered > 0 && (
                         <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium whitespace-nowrap">
                           {conversation.unanswered} unanswered
+                        </span>
+                      )}
+                      {conversation.unsupported > 0 && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium whitespace-nowrap"
+                          title="Answers a check found claims in that your documents don't support"
+                        >
+                          <TriangleAlertIcon className="size-3 text-amber-600 dark:text-amber-400" aria-hidden />
+                          {conversation.unsupported} possibly unsupported
                         </span>
                       )}
                       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />

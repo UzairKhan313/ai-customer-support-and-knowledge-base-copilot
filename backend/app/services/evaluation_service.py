@@ -7,14 +7,22 @@ import csv
 import io
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.evaluation.retrieval_eval import evaluate_retrieval, search_config
 from app.models.document import Document
-from app.models.evaluation import EvalDataset, EvalQuestion, EvalResult, EvalRun, EvalRunStatus
+from app.models.evaluation import (
+    EvalDataset,
+    EvalExperiment,
+    EvalQuestion,
+    EvalResult,
+    EvalRun,
+    EvalRunStatus,
+)
 
 MAX_IMPORT_ROWS = 500
 CSV_COLUMNS = ("question", "expected_answer", "relevant_documents")
@@ -297,9 +305,8 @@ class NothingToEvaluateError(Exception):
     pass
 
 
-async def create_run(
-    db: AsyncSession, dataset: EvalDataset, run_settings: dict, max_questions: int
-) -> EvalRun:
+async def _check_can_run(db: AsyncSession, dataset: EvalDataset, max_questions: int) -> int:
+    """One run at a time per workspace, and a size limit. Returns the number of questions."""
     active = await db.scalar(
         select(EvalRun.id).where(
             EvalRun.organization_id == dataset.organization_id,
@@ -318,13 +325,25 @@ async def create_run(
         raise NothingToEvaluateError(
             f"This dataset has {count} questions; a run can grade at most {max_questions}"
         )
-    run = EvalRun(
+    return count
+
+
+def _new_run(dataset: EvalDataset, run_settings: dict, count: int, **extra) -> EvalRun:
+    return EvalRun(
         organization_id=dataset.organization_id,
         dataset_id=dataset.id,
         settings=run_settings,
         question_count=count,
         completed_count=0,
+        **extra,
     )
+
+
+async def create_run(
+    db: AsyncSession, dataset: EvalDataset, run_settings: dict, max_questions: int
+) -> EvalRun:
+    count = await _check_can_run(db, dataset, max_questions)
+    run = _new_run(dataset, run_settings, count)
     db.add(run)
     await db.flush()
     return run
@@ -333,7 +352,8 @@ async def create_run(
 async def list_runs(db: AsyncSession, dataset: EvalDataset) -> list[EvalRun]:
     result = await db.scalars(
         select(EvalRun)
-        .where(EvalRun.dataset_id == dataset.id)
+        # Runs of an experiment (M56) are shown with their experiment, not here
+        .where(EvalRun.dataset_id == dataset.id, EvalRun.experiment_id.is_(None))
         .order_by(EvalRun.created_at.desc(), EvalRun.id)
     )
     return list(result)
@@ -357,3 +377,121 @@ async def run_results(db: AsyncSession, run: EvalRun) -> list[EvalResult]:
         select(EvalResult).where(EvalResult.run_id == run.id).order_by(EvalResult.position)
     )
     return list(result)
+
+
+# ---------- M56: experiments (several search setups side by side) ----------
+
+# The setups compared, simplest first. Query rewriting isn't one: it only changes
+# follow-up questions, and dataset questions stand on their own (it would score the same).
+SETUPS: dict[str, tuple[str, dict[str, bool]]] = {
+    "dense": ("Meaning only", {"use_keyword": False, "use_rerank": False}),
+    "hybrid": ("Hybrid", {"use_keyword": True, "use_rerank": False}),
+    "hybrid_rerank": ("Hybrid + reranker", {"use_keyword": True, "use_rerank": True}),
+}
+
+
+async def create_experiment(
+    db: AsyncSession,
+    dataset: EvalDataset,
+    setup_keys: list[str],
+    top_k: int,
+    *,
+    grade_answers: bool,
+    max_questions: int,
+) -> tuple[EvalExperiment, list[EvalRun]]:
+    """
+    Search every question with each setup and keep the scores (instant, no LLM). With
+    `grade_answers`, also queue one evaluation run per setup (M55), for the worker.
+    """
+    count = await _check_can_run(db, dataset, max_questions) if grade_answers else None
+    questions = await list_questions(db, dataset)
+    if not questions:
+        raise NothingToEvaluateError("Add questions to the dataset first")
+    scorable = any(question.relevant_document_ids for question in questions)
+    if not scorable and not grade_answers:
+        raise NothingToEvaluateError(
+            "Tick the documents that contain the answer on at least one question, "
+            "or also grade the answers"
+        )
+
+    setups = []
+    for key in setup_keys:
+        label, flags = SETUPS[key]
+        retrieval = None
+        if scorable:
+            config = search_config(**flags, top_k=top_k)
+            evaluation = await evaluate_retrieval(db, dataset.organization_id, questions, config)
+            retrieval = asdict(evaluation.summary)
+        setups.append(
+            {
+                "key": key,
+                "label": label,
+                "settings": {**flags, "top_k": top_k},
+                "retrieval": retrieval,
+            }
+        )
+
+    experiment = EvalExperiment(
+        organization_id=dataset.organization_id,
+        dataset_id=dataset.id,
+        top_k=top_k,
+        setups=setups,
+        grade_answers=grade_answers,
+    )
+    db.add(experiment)
+    await db.flush()
+    runs = []
+    if grade_answers and count:
+        # Numbered times: the worker runs them in this order, simplest setup first
+        now = datetime.now(UTC)
+        for index, setup in enumerate(setups):
+            run = _new_run(
+                dataset,
+                setup["settings"],
+                count,
+                experiment_id=experiment.id,
+                setup_key=setup["key"],
+                created_at=now + timedelta(microseconds=index),
+            )
+            db.add(run)
+            runs.append(run)
+        await db.flush()
+    return experiment, runs
+
+
+async def list_experiments(db: AsyncSession, dataset: EvalDataset) -> list[EvalExperiment]:
+    result = await db.scalars(
+        select(EvalExperiment)
+        .where(EvalExperiment.dataset_id == dataset.id)
+        .order_by(EvalExperiment.created_at.desc(), EvalExperiment.id)
+    )
+    return list(result)
+
+
+async def get_experiment(
+    db: AsyncSession, organization_id: uuid.UUID, experiment_id: uuid.UUID
+) -> tuple[EvalExperiment, str] | None:
+    row = (
+        await db.execute(
+            select(EvalExperiment, EvalDataset.name)
+            .join(EvalDataset, EvalDataset.id == EvalExperiment.dataset_id)
+            .where(
+                EvalExperiment.id == experiment_id,
+                EvalExperiment.organization_id == organization_id,
+            )
+        )
+    ).one_or_none()
+    return (row[0], row[1]) if row else None
+
+
+async def experiment_runs(
+    db: AsyncSession, experiment_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, EvalRun]]:
+    """{experiment id: {setup key: its run}}, for several experiments in one query."""
+    runs: dict[uuid.UUID, dict[str, EvalRun]] = {}
+    if experiment_ids:
+        for run in await db.scalars(
+            select(EvalRun).where(EvalRun.experiment_id.in_(experiment_ids))
+        ):
+            runs.setdefault(run.experiment_id, {})[run.setup_key] = run
+    return runs

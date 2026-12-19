@@ -8,6 +8,7 @@ import { ChatComposer } from "@/components/chat/chat-composer";
 import { ChatEmptyState } from "@/components/chat/chat-empty-state";
 import { ConversationRail } from "@/components/chat/conversation-rail";
 import { LinkButton } from "@/components/ui/button";
+import { flaggedClaims } from "@/lib/citations";
 import type { PendingExchange } from "@/hooks/use-chat-stream";
 import type { ChatMessage, Conversation } from "@/types/api";
 
@@ -89,6 +90,7 @@ export function ChatView(props: ChatViewProps) {
                     meta={answerMeta(message)}
                     debug={props.renderDebug?.(message.id)}
                     feedback={props.renderFeedback?.(message)}
+                    unsupportedClaims={flaggedClaims(message)}
                   />
                 ),
               )}

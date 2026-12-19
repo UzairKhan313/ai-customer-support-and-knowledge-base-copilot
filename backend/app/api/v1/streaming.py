@@ -15,7 +15,7 @@ from app.rag.answer import AnswerResult, start_answer_stream
 from app.rag.prompts import Persona
 from app.retrieval.rewriter import HistoryMessage
 from app.schemas.chat import CitationRead
-from app.services import conversation_service, retrieval_log_service
+from app.services import conversation_service, hallucination_check, retrieval_log_service
 from app.services.llm import LLMError
 
 logger = logging.getLogger(__name__)
@@ -91,6 +91,7 @@ async def answer_events(
         message_id=assistant_message.id,
     )
     await db.commit()
+    await hallucination_check.schedule(db, assistant_message, result)  # M57
     yield ServerSentEvent(
         event="done",
         data={

@@ -1,8 +1,15 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from app.models.evaluation import EvalRunStatus
 
@@ -171,3 +178,42 @@ class EvalRunDetail(BaseModel):
     run: EvalRunRead
     dataset_name: str
     results: list[EvalResultRead]
+
+
+# ---------- M56: experiments ----------
+
+SetupKey = Literal["dense", "hybrid", "hybrid_rerank"]
+
+
+class ExperimentCreate(BaseModel):
+    setups: list[SetupKey] = Field(
+        default=["dense", "hybrid", "hybrid_rerank"], min_length=2, max_length=3
+    )
+    top_k: int = Field(default=5, ge=1, le=20)
+    # Also answer + grade every question for each setup (≈ 5 LLM calls × questions × setups)
+    grade_answers: bool = False
+
+    @field_validator("setups")
+    @classmethod
+    def different_setups(cls, setups: list[str]) -> list[str]:
+        if len(set(setups)) != len(setups):
+            raise ValueError("Choose different setups")
+        return setups
+
+
+class ExperimentSetupRead(BaseModel):
+    key: SetupKey
+    label: str
+    settings: SearchSettings
+    retrieval: RetrievalSummaryRead | None  # None when no question has relevant documents
+    run: EvalRunRead | None  # with grade_answers: its evaluation run (M55)
+
+
+class ExperimentRead(BaseModel):
+    id: uuid.UUID
+    dataset_id: uuid.UUID
+    dataset_name: str | None = None  # in the single-experiment response
+    top_k: int
+    grade_answers: bool
+    created_at: datetime
+    setups: list[ExperimentSetupRead]

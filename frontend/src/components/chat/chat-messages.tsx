@@ -8,6 +8,7 @@ import {
   ScanSearchIcon,
   SearchXIcon,
   SparklesIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useId, useState } from "react";
@@ -39,6 +40,8 @@ type AssistantMessageProps = {
   debug?: ReactNode;
   /** 👍 / 👎 (M49), for saved answers only. */
   feedback?: ReactNode;
+  /** M57: the hallucination check flagged this answer; these claims aren't in the sources. */
+  unsupportedClaims?: string[] | null;
 };
 
 export function AssistantMessage({
@@ -50,6 +53,7 @@ export function AssistantMessage({
   onRetry,
   debug,
   feedback,
+  unsupportedClaims,
 }: AssistantMessageProps) {
   const idPrefix = useId();
   const [openSource, setOpenSource] = useState<number | null>(null);
@@ -91,6 +95,8 @@ export function AssistantMessage({
             />
           )
         )}
+
+        {unsupportedClaims && !streaming && <UnsupportedWarning claims={unsupportedClaims} />}
 
         {status === "error" && (
           <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
@@ -139,6 +145,37 @@ export function AssistantMessage({
         {debugOpen && debug}
       </div>
     </article>
+  );
+}
+
+/** M57: shown to the team (never to website visitors) when an answer may be made up. */
+function UnsupportedWarning({ claims }: { claims: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
+      <p className="flex items-start gap-2">
+        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+        <span className="flex-1">
+          <span className="font-medium">Possibly not backed by your documents.</span>{" "}
+          <span className="text-muted-foreground">
+            A check after answering found {claims.length === 1 ? "a claim" : "claims"} the sources don&apos;t
+            support.
+          </span>
+        </span>
+        {claims.length > 0 && (
+          <Button variant="ghost" size="xs" onPress={() => setOpen((o) => !o)} aria-expanded={open}>
+            {open ? "Hide" : `Show ${claims.length === 1 ? "claim" : `${claims.length} claims`}`}
+          </Button>
+        )}
+      </p>
+      {open && (
+        <ul className="mt-2 ml-6 list-disc space-y-1 text-muted-foreground">
+          {claims.map((claim, index) => (
+            <li key={index}>{claim}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

@@ -22,8 +22,9 @@ def test_expired_token_is_rejected():
 
 
 def test_token_signed_with_wrong_secret_is_rejected():
+    attacker_secret = "attacker-secret-that-is-long-enough-for-hs256"  # ≥ 32 bytes, no warning
     forged = jwt.encode(
-        {"sub": "user-123", "type": "access"}, "attacker-secret", algorithm=settings.jwt_algorithm
+        {"sub": "user-123", "type": "access"}, attacker_secret, algorithm=settings.jwt_algorithm
     )
     with pytest.raises(jwt.InvalidSignatureError):
         decode_access_token(forged)
