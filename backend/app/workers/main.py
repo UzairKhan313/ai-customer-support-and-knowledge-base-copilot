@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+from arq import func
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.database import engine
@@ -8,7 +9,7 @@ from app.core.logging import configure_logging
 from app.core.queue import redis_settings
 from app.core.tracing import configure_tracing
 from app.services.embeddings import get_embedding_service
-from app.workers.tasks import ingest_document_task, ping_task
+from app.workers.tasks import ingest_document_task, ping_task, run_evaluation_task
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,12 @@ class WorkerSettings:
     """What `arq app.workers.main.WorkerSettings` runs."""
 
     # Every job the worker may run must be listed here
-    functions = [ping_task, ingest_document_task]
+    functions = [
+        ping_task,
+        ingest_document_task,
+        # ~5 LLM calls per question, paced for free tiers: allow up to an hour
+        func(run_evaluation_task, timeout=3600, max_tries=1),
+    ]
     redis_settings = redis_settings()
     on_startup = startup
     on_shutdown = shutdown

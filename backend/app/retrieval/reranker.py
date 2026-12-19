@@ -89,7 +89,7 @@ class RerankerService:
 
 @lru_cache
 def get_reranker_service() -> RerankerService:
-    """One shared reranker per API process (the worker never needs it)."""
+    """One shared reranker per process (API, and the worker for evaluation runs, M55)."""
     return RerankerService(
         model_name=settings.reranker_model,
         cache_dir=settings.embedding_cache_dir,  # same folder as the embedding model

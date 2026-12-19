@@ -10,8 +10,9 @@ from fastapi import APIRouter, HTTPException, Response, UploadFile, status
 from app.api.deps import AdminOrg, CurrentOrg
 from app.core.config import settings
 from app.core.database import DbSession
+from app.core.queue import QueueUnavailableError, enqueue
 from app.evaluation.retrieval_eval import evaluate_retrieval, search_config
-from app.models.evaluation import EvalDataset, EvalQuestion
+from app.models.evaluation import EvalDataset, EvalQuestion, EvalRun, EvalRunStatus
 from app.schemas.evaluation import (
     EvalDatasetCreate,
     EvalDatasetRead,
@@ -19,6 +20,9 @@ from app.schemas.evaluation import (
     EvalQuestionCreate,
     EvalQuestionRead,
     EvalQuestionUpdate,
+    EvalRunCreate,
+    EvalRunDetail,
+    EvalRunRead,
     ImportResult,
     RetrievalCheckRead,
     RetrievalCheckRequest,
@@ -27,6 +31,8 @@ from app.services import evaluation_service
 from app.services.evaluation_service import (
     CsvImportError,
     DuplicateDatasetError,
+    NothingToEvaluateError,
+    RunInProgressError,
     UnknownDocumentsError,
 )
 
@@ -254,3 +260,74 @@ async def check_retrieval(
             for result in evaluation.results
         ],
     }
+
+
+# ---------- M55: evaluation runs (answers graded by a judge LLM, in the worker) ----------
+
+
+@router.post(
+    "/datasets/{dataset_id}/runs",
+    response_model=EvalRunRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def start_run(
+    dataset_id: uuid.UUID, data: EvalRunCreate, org: AdminOrg, db: DbSession
+) -> EvalRun:
+    """Queue a run: the worker answers every question, then the judge grades each answer."""
+    dataset = await _dataset_or_404(db, org.organization.id, dataset_id)
+    run_settings = {
+        "use_keyword": settings.keyword_search_enabled
+        if data.use_keyword is None
+        else data.use_keyword,
+        "use_rerank": settings.rerank_enabled if data.use_rerank is None else data.use_rerank,
+        "top_k": data.top_k,
+    }
+    try:
+        run = await evaluation_service.create_run(
+            db, dataset, run_settings, settings.eval_max_questions
+        )
+    except RunInProgressError:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="An evaluation is already running in this workspace. Wait for it to finish.",
+        ) from None
+    except NothingToEvaluateError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from None
+    await db.commit()
+    try:
+        await enqueue("run_evaluation_task", str(run.id))
+    except QueueUnavailableError as error:
+        await db.delete(run)  # never started: don't leave a run that looks queued forever
+        await db.commit()
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from None
+    return run
+
+
+@router.get("/datasets/{dataset_id}/runs", response_model=list[EvalRunRead])
+async def list_runs(dataset_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> list[EvalRun]:
+    dataset = await _dataset_or_404(db, org.organization.id, dataset_id)
+    return await evaluation_service.list_runs(db, dataset)
+
+
+@router.get("/runs/{run_id}", response_model=EvalRunDetail)
+async def get_run(run_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> dict:
+    """The run and every graded question (the page polls this while the run is going)."""
+    found = await evaluation_service.get_run(db, org.organization.id, run_id)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Run not found")
+    run, dataset_name = found
+    results = await evaluation_service.run_results(db, run)
+    return {"run": run, "dataset_name": dataset_name, "results": results}
+
+
+@router.delete("/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_run(run_id: uuid.UUID, org: AdminOrg, db: DbSession) -> Response:
+    found = await evaluation_service.get_run(db, org.organization.id, run_id)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Run not found")
+    run, _ = found
+    if run.status in (EvalRunStatus.QUEUED, EvalRunStatus.RUNNING):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Wait until the run has finished")
+    await db.delete(run)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

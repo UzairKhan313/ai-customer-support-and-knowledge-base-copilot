@@ -7,6 +7,7 @@ from arq import Retry
 from sqlalchemy.exc import IntegrityError
 
 from app.core.database import AsyncSessionLocal
+from app.evaluation import ragas_runner
 from app.services import ingestion_service
 
 logger = logging.getLogger(__name__)
@@ -28,4 +29,11 @@ async def ingest_document_task(ctx: dict[str, Any], document_id: str) -> str:
             # Another job saved identical content at the same moment → try again shortly;
             # the retry finds that document and marks this one as a duplicate
             raise Retry(defer=ctx["job_try"] * 2) from exc
+    return status.value if status else "deleted"
+
+
+async def run_evaluation_task(ctx: dict[str, Any], run_id: str) -> str:
+    """Answer and grade every question of an evaluation run (M55). Enqueued by the API."""
+    async with AsyncSessionLocal() as db:
+        status = await ragas_runner.run_evaluation(db, uuid.UUID(run_id))
     return status.value if status else "deleted"

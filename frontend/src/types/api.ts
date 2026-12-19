@@ -315,3 +315,60 @@ export type RetrievalCheck = {
     first_relevant_rank: number | null;
   }[];
 };
+
+// ---------- M55: evaluation runs ----------
+
+export type EvalRunStatus = "queued" | "running" | "completed" | "failed";
+
+export type EvalRunSummary = {
+  faithfulness: number | null;
+  answer_relevancy: number | null;
+  context_precision: number | null;
+  context_recall: number | null;
+  hit_rate: number | null;
+  retrieval_precision: number | null;
+  retrieval_recall: number | null;
+  mrr: number | null;
+  failed_questions: number;
+  avg_answer_ms: number | null;
+};
+
+export type EvalRun = {
+  id: string;
+  dataset_id: string;
+  status: EvalRunStatus;
+  settings: RetrievalCheckSettings;
+  question_count: number;
+  completed_count: number;
+  summary: EvalRunSummary | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+export type EvalResult = {
+  id: string;
+  position: number;
+  question_id: string | null;
+  question: string;
+  expected_answer: string;
+  answer: string | null;
+  sources: { title: string; text: string }[];
+  latency_ms: number | null;
+  faithfulness: number | null;
+  answer_relevancy: number | null;
+  context_precision: number | null;
+  context_recall: number | null;
+  retrieval: { hit: number; precision: number; recall: number; reciprocal_rank: number } | null;
+  // What the judge decided, per metric (shape depends on the metric)
+  judgements: {
+    faithfulness?: { claim: string; supported: boolean }[] | null;
+    answer_relevancy?: { questions: string[]; noncommittal: boolean } | null;
+    context_precision?: boolean[] | null;
+    context_recall?: { statement: string; in_sources: boolean }[] | null;
+  };
+  error: string | null;
+};
+
+export type EvalRunDetail = { run: EvalRun; dataset_name: string; results: EvalResult[] };

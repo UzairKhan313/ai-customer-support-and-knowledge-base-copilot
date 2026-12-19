@@ -2,7 +2,7 @@
 
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
-**Current module:** M55 · RAGAS Evaluation Runner
+**Current module:** M56 · Retrieval Comparison Experiments
 **Last updated:** 2026-12-18
 
 ---
@@ -104,7 +104,7 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 |---|---|---|---|---|
 | M53 | Evaluation Dataset | ✅ | 2026-12-19 | `eval_datasets` + `eval_questions` (migration `9f1377d03da2`): question, expected answer, relevant document ids (plain list, so deleting a document never deletes a test question); names unique per workspace; CRUD under `/evaluation/datasets` (members read, admins write; documents checked to be this workspace's); CSV import by document TITLE, all or nothing with row-by-row problems; `/evaluation` pages: datasets list, add/edit/delete questions with document checkboxes, CSV import + template; 17 tests. LLM-generated questions (optional in the PRD) left out on purpose |
 | M54 | Retrieval Metrics | ✅ | 2026-12-19 | `app/evaluation/retrieval_metrics.py` (pure math: hit, precision@k, recall@k, reciprocal rank → hit rate, MRR; a document counts once, at its best chunk's position) + 10 unit tests on hand-checkable examples; `retrieval_eval.py` runs each question through the SAME pipeline as the chat (rewrite off, no LLM); `POST /evaluation/datasets/{id}/retrieval-check` (choose hybrid / reranker / top k, nothing saved); "Search quality" card on the dataset page with the 4 scores and per-question found documents; 17 tests |
-| M55 | RAGAS Evaluation Runner | ⬜ | | |
+| M55 | RAGAS Evaluation Runner | ✅ | 2026-12-19 | Own implementation of the RAGAS paper's metrics (`app/evaluation/ragas_metrics.py`: faithfulness, answer relevancy, context precision, context recall; one JSON judge call each, via our LLM service so the Groq→Gemini fallback and LangSmith tracing apply) instead of the heavy `ragas` library; `eval_runs` + `eval_results` (migration `c3aedab31208`); worker task `run_evaluation_task` (1 h timeout, questions one at a time + `EVAL_PAUSE_SECONDS`, progress saved per question, a failed judge call loses only that score); one run at a time per workspace, max `EVAL_MAX_QUESTIONS` 50; API start/list/get/delete; "Answer quality" card + run report page (averages, per-question answer vs correct answer, claim ✓/✗, useful sources); 31 tests |
 | M56 | Retrieval Comparison Experiments | ⬜ | | |
 | M57 | Live Hallucination Check | ⬜ | | |
 
@@ -123,6 +123,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-19 | M55 | Judge calls run one at a time (parallel hits free-tier RPM limits); scores are None (not 0) when they can't be measured, e.g. "I don't know" makes no claims; the judge's decisions are stored so a low score always has a reason | Hand-typed backend correct; only final newlines, one broken docstring and an unformatted migration → replaced with tested files; frontend written by me |
 | 2026-12-19 | Extra: LangSmith tracing | Optional, off by default (`LANGSMITH_TRACING` + `LANGSMITH_API_KEY`): `app/core/tracing.py` wraps the Groq/Gemini clients (`wrap_openai`, steps `llm:groq` / `llm:gemini`) and traces `retrieve` (query, sources + scores, timings); db/model objects never sent; `.env` decides, not a stray machine variable (`langsmith.configure(enabled=False)`); API + worker call `configure_tracing()`; 8 tests | Hand-typed: step 4 (llm.py) skipped, so LLM calls weren't traced; a stray comma in the worker; import order → replaced with tested files |
 | 2026-12-19 | M54 | Measure search alone first: the LLM can only answer from what search finds. Precision is "of what was found", so with very few documents in the knowledge base it can't be high | Hand-typed backend identical to the tested version (only final newlines missing); frontend written by me |
 | 2026-12-19 | M53 | An answer key must exist before anything can be graded; CSV import is all-or-nothing so a fixed file can be re-imported without duplicates; rows inserted in one transaction share now() → created_at numbered to keep the file's order | Hand-typed backend was correct but unformatted (ruff format not run) and the test file was missing → replaced with tested files; frontend written by me |

@@ -1,8 +1,10 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from app.models.evaluation import EvalRunStatus
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
@@ -117,3 +119,55 @@ class RetrievalCheckRead(BaseModel):
     summary: RetrievalSummaryRead
     skipped: int  # questions without relevant documents
     results: list[QuestionRetrievalRead]
+
+
+# ---------- M55: evaluation runs ----------
+
+
+class EvalRunCreate(RetrievalCheckRequest):
+    """The search to test (same choices as the retrieval check)."""
+
+
+class EvalRunRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    dataset_id: uuid.UUID
+    status: EvalRunStatus
+    settings: SearchSettings
+    question_count: int
+    completed_count: int
+    # Averages 0–1 (None = couldn't be measured): faithfulness, answer_relevancy,
+    # context_precision, context_recall, hit_rate, retrieval_precision, retrieval_recall,
+    # mrr, plus failed_questions and avg_answer_ms
+    summary: dict[str, float | int | None] | None
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class EvalResultRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    position: int
+    question_id: uuid.UUID | None
+    question: str
+    expected_answer: str
+    answer: str | None
+    sources: list[dict[str, Any]]
+    latency_ms: int | None
+    faithfulness: float | None
+    answer_relevancy: float | None
+    context_precision: float | None
+    context_recall: float | None
+    retrieval: dict[str, float] | None
+    judgements: dict[str, Any]
+    error: str | None
+
+
+class EvalRunDetail(BaseModel):
+    run: EvalRunRead
+    dataset_name: str
+    results: list[EvalResultRead]

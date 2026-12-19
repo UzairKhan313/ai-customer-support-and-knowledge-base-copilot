@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.document import Document
-from app.models.evaluation import EvalDataset, EvalQuestion
+from app.models.evaluation import EvalDataset, EvalQuestion, EvalResult, EvalRun, EvalRunStatus
 
 MAX_IMPORT_ROWS = 500
 CSV_COLUMNS = ("question", "expected_answer", "relevant_documents")
@@ -280,3 +280,80 @@ async def import_csv(db: AsyncSession, dataset: EvalDataset, data: bytes) -> int
     )
     await db.flush()
     return len(rows)
+
+
+# ---------- M55: evaluation runs ----------
+
+ACTIVE = (EvalRunStatus.QUEUED, EvalRunStatus.RUNNING)
+# A run "running" for longer than this was killed with its worker: don't let it block
+STALE_AFTER = timedelta(hours=2)
+
+
+class RunInProgressError(Exception):
+    """This workspace already has an evaluation running (one at a time: free LLM quota)."""
+
+
+class NothingToEvaluateError(Exception):
+    pass
+
+
+async def create_run(
+    db: AsyncSession, dataset: EvalDataset, run_settings: dict, max_questions: int
+) -> EvalRun:
+    active = await db.scalar(
+        select(EvalRun.id).where(
+            EvalRun.organization_id == dataset.organization_id,
+            EvalRun.status.in_(ACTIVE),
+            EvalRun.created_at > datetime.now(UTC) - STALE_AFTER,
+        )
+    )
+    if active is not None:
+        raise RunInProgressError
+    count = await db.scalar(
+        select(func.count(EvalQuestion.id)).where(EvalQuestion.dataset_id == dataset.id)
+    )
+    if not count:
+        raise NothingToEvaluateError("Add questions to the dataset first")
+    if count > max_questions:
+        raise NothingToEvaluateError(
+            f"This dataset has {count} questions; a run can grade at most {max_questions}"
+        )
+    run = EvalRun(
+        organization_id=dataset.organization_id,
+        dataset_id=dataset.id,
+        settings=run_settings,
+        question_count=count,
+        completed_count=0,
+    )
+    db.add(run)
+    await db.flush()
+    return run
+
+
+async def list_runs(db: AsyncSession, dataset: EvalDataset) -> list[EvalRun]:
+    result = await db.scalars(
+        select(EvalRun)
+        .where(EvalRun.dataset_id == dataset.id)
+        .order_by(EvalRun.created_at.desc(), EvalRun.id)
+    )
+    return list(result)
+
+
+async def get_run(
+    db: AsyncSession, organization_id: uuid.UUID, run_id: uuid.UUID
+) -> tuple[EvalRun, str] | None:
+    row = (
+        await db.execute(
+            select(EvalRun, EvalDataset.name)
+            .join(EvalDataset, EvalDataset.id == EvalRun.dataset_id)
+            .where(EvalRun.id == run_id, EvalRun.organization_id == organization_id)
+        )
+    ).one_or_none()
+    return (row[0], row[1]) if row else None
+
+
+async def run_results(db: AsyncSession, run: EvalRun) -> list[EvalResult]:
+    result = await db.scalars(
+        select(EvalResult).where(EvalResult.run_id == run.id).order_by(EvalResult.position)
+    )
+    return list(result)

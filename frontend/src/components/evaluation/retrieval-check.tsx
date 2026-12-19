@@ -3,7 +3,7 @@
 import { CheckCircle2Icon, PlayIcon, XCircleIcon } from "lucide-react";
 import { useState } from "react";
 
-import { NativeSelect } from "@/components/shared/native-select";
+import { DEFAULT_SEARCH, describeSearch, SearchSettingsFields } from "@/components/evaluation/search-settings";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRetrievalCheck } from "@/hooks/use-evaluation";
@@ -21,11 +21,7 @@ const METRICS = [
 /** M54: how well does search find the documents that contain each answer? */
 export function RetrievalCheck({ orgId, datasetId }: { orgId: string; datasetId: string }) {
   const check = useRetrievalCheck(orgId, datasetId);
-  const [settings, setSettings] = useState<RetrievalCheckSettings>({
-    use_keyword: true,
-    use_rerank: true,
-    top_k: 5,
-  });
+  const [settings, setSettings] = useState<RetrievalCheckSettings>(DEFAULT_SEARCH);
   const result = check.data;
 
   return (
@@ -39,38 +35,7 @@ export function RetrievalCheck({ orgId, datasetId }: { orgId: string; datasetId:
       </CardHeader>
       <CardContent className="grid gap-5">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-4 accent-foreground"
-              checked={settings.use_keyword}
-              onChange={(event) => setSettings({ ...settings, use_keyword: event.target.checked })}
-            />
-            Keyword search too (hybrid)
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-4 accent-foreground"
-              checked={settings.use_rerank}
-              onChange={(event) => setSettings({ ...settings, use_rerank: event.target.checked })}
-            />
-            Reranker
-          </label>
-          <label className="flex items-center gap-2">
-            Compare the top
-            <NativeSelect
-              value={settings.top_k}
-              onChange={(event) => setSettings({ ...settings, top_k: Number(event.target.value) })}
-            >
-              {[1, 3, 5, 10].map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </NativeSelect>
-            results
-          </label>
+          <SearchSettingsFields value={settings} onChange={setSettings} />
           <Button onPress={() => check.mutate(settings)} isDisabled={check.isPending}>
             <PlayIcon />
             {check.isPending ? "Searching…" : "Run check"}
@@ -93,9 +58,8 @@ function CheckResult({ result }: { result: RetrievalCheckResult }) {
   return (
     <div className="grid gap-5" aria-live="polite">
       <p className="text-xs text-muted-foreground">
-        {summary.questions} question{summary.questions === 1 ? "" : "s"} checked with{" "}
-        {settings.use_keyword ? "hybrid" : "meaning-only"} search
-        {settings.use_rerank ? " + reranker" : ""}, top {settings.top_k}
+        {summary.questions} question{summary.questions === 1 ? "" : "s"} checked ·{" "}
+        {describeSearch(settings)}
         {result.skipped > 0 &&
           `. ${result.skipped} skipped: no documents ticked for ${result.skipped === 1 ? "it" : "them"}`}
         .

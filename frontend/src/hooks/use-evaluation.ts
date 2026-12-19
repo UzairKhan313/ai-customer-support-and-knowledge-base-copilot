@@ -5,6 +5,8 @@ import type {
   EvalDataset,
   EvalQuestion,
   EvalQuestionInput,
+  EvalRun,
+  EvalRunDetail,
   RetrievalCheck,
   RetrievalCheckSettings,
 } from "@/types/api";
@@ -14,7 +16,13 @@ export const evaluationKeys = {
   dataset: (orgId: string, id: string) => ["orgs", orgId, "evaluation", "datasets", id] as const,
   questions: (orgId: string, id: string) =>
     ["orgs", orgId, "evaluation", "datasets", id, "questions"] as const,
+  runs: (orgId: string, datasetId: string) =>
+    ["orgs", orgId, "evaluation", "datasets", datasetId, "runs"] as const,
+  run: (orgId: string, runId: string) => ["orgs", orgId, "evaluation", "runs", runId] as const,
 };
+
+const RUN_POLL_MS = 3000;
+const isActive = (run: EvalRun) => run.status === "queued" || run.status === "running";
 
 export function useDatasets(orgId: string) {
   return useQuery({
@@ -132,5 +140,51 @@ export function useRetrievalCheck(orgId: string, datasetId: string) {
       api.post<RetrievalCheck>(`/evaluation/datasets/${datasetId}/retrieval-check`, settings, {
         headers: orgHeaders(orgId),
       }),
+  });
+}
+
+// ---------- M55: evaluation runs ----------
+
+export function useRuns(orgId: string, datasetId: string) {
+  return useQuery({
+    queryKey: evaluationKeys.runs(orgId, datasetId),
+    queryFn: () =>
+      api.get<EvalRun[]>(`/evaluation/datasets/${datasetId}/runs`, { headers: orgHeaders(orgId) }),
+    // Watch progress while a run is going; stop polling once every run has finished
+    refetchInterval: (query) => (query.state.data?.some(isActive) ? RUN_POLL_MS : false),
+  });
+}
+
+export function useRun(orgId: string, runId: string) {
+  return useQuery({
+    queryKey: evaluationKeys.run(orgId, runId),
+    queryFn: () =>
+      api.get<EvalRunDetail>(`/evaluation/runs/${runId}`, { headers: orgHeaders(orgId) }),
+    refetchInterval: (query) =>
+      query.state.data && isActive(query.state.data.run) ? RUN_POLL_MS : false,
+  });
+}
+
+export function useStartRun(orgId: string, datasetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: RetrievalCheckSettings) =>
+      api.post<EvalRun>(`/evaluation/datasets/${datasetId}/runs`, settings, {
+        headers: orgHeaders(orgId),
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: evaluationKeys.runs(orgId, datasetId) }),
+  });
+}
+
+export function useDeleteRun(orgId: string, datasetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) =>
+      api.delete(`/evaluation/runs/${runId}`, { headers: orgHeaders(orgId) }),
+    onSuccess: (_, runId) => {
+      queryClient.removeQueries({ queryKey: evaluationKeys.run(orgId, runId) });
+      void queryClient.invalidateQueries({ queryKey: evaluationKeys.runs(orgId, datasetId) });
+    },
   });
 }

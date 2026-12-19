@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     langsmith_project: str = "ai-support-copilot"
     langsmith_endpoint: str = "https://api.smith.langchain.com"
 
+    # Evaluation runs (M55): ~5 LLM calls per question (answer + 4 judge calls)
+    eval_max_questions: int = 50  # per run: protects the free LLM quota
+    eval_pause_seconds: float = 2.0  # between questions: stay under requests-per-minute limits
+
     # Redis (job queue)
     redis_url: str = "redis://localhost:6379/0"
 

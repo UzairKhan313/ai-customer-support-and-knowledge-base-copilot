@@ -1,11 +1,24 @@
 import uuid
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, Uuid
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.types import str_enum
 
 
 class EvalDataset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -48,3 +61,67 @@ class EvalQuestion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     def __repr__(self) -> str:
         return f"<EvalQuestion {self.question[:30]!r}>"
+
+
+class EvalRunStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class EvalRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """
+    M55: one evaluation of a dataset: every question answered by the assistant, then graded
+    by a judge LLM (RAGAS-style metrics). Runs in the worker; the page shows its progress.
+    """
+
+    __tablename__ = "eval_runs"
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    dataset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("eval_datasets.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[EvalRunStatus] = mapped_column(
+        str_enum(EvalRunStatus), default=EvalRunStatus.QUEUED
+    )
+    # The search that was tested: {"use_keyword": true, "use_rerank": true, "top_k": 5}
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    question_count: Mapped[int] = mapped_column(Integer)
+    completed_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Averages, once finished: {"faithfulness": 0.91, ..., "hit_rate": 1.0, ...}
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EvalResult(UUIDPrimaryKeyMixin, Base):
+    """One question of a run: the answer it got and its scores (None = couldn't be measured)."""
+
+    __tablename__ = "eval_results"
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("eval_runs.id", ondelete="CASCADE"), index=True
+    )
+    # Kept if the question is edited or deleted later: the run shows what was asked THEN
+    question_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("eval_questions.id", ondelete="SET NULL")
+    )
+    position: Mapped[int] = mapped_column(Integer)  # order in the dataset
+    question: Mapped[str] = mapped_column(Text)
+    expected_answer: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str | None] = mapped_column(Text)
+    sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)  # title + text
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    faithfulness: Mapped[float | None] = mapped_column(Float)
+    answer_relevancy: Mapped[float | None] = mapped_column(Float)
+    context_precision: Mapped[float | None] = mapped_column(Float)
+    context_recall: Mapped[float | None] = mapped_column(Float)
+    # M54 search scores, when the question has relevant documents
+    retrieval: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # What the judge decided (claims, statements…), to see WHY a score is low
+    judgements: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
