@@ -1,7 +1,23 @@
+"""
+SSRF protection for URL documents: the server only ever fetches public internet addresses.
+
+Two layers, both needed:
+1. ensure_public_url(): checks a URL before (and at every redirect of) a fetch, so the user
+   gets a clear error early.
+2. PublicOnlyNetworkBackend: the connection itself. It resolves the host name ONCE, checks
+   every address and connects to exactly that checked address. Without it, httpx would do
+   its own second DNS lookup, and a hostile DNS server could answer "public IP" to the check
+   and "127.0.0.1" to the connection a moment later (DNS rebinding).
+"""
+
 import asyncio
 import ipaddress
 import socket
+from collections.abc import Iterable
 from urllib.parse import urlsplit
+
+import httpcore
+import httpx
 
 from app.services.parsers.base import ParseError
 
@@ -59,19 +75,95 @@ async def resolve_host(host: str) -> list[str]:
     return [info[4][0] for info in infos]
 
 
-async def ensure_public_url(url: str) -> str:
+async def resolve_public_addresses(host: str) -> list[str]:
     """
-    Full SSRF check: the URL is well-formed AND its host name resolves only to public IPs.
-    (A name like "evil.example.com" can point at 127.0.0.1 — so we check what it resolves to.)
+    Resolve a host name and return its addresses, but only if EVERY one is public.
+    (A name like "evil.example.com" can point at 127.0.0.1, so we check what it resolves to.)
     """
-    url = check_url_format(url)
-    host = urlsplit(url).hostname or ""
+    try:
+        literal_ip = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        literal_ip = None
+    if literal_ip is not None:
+        _check_ip(literal_ip)
+        return [str(literal_ip)]
     try:
         addresses = await resolve_host(host)
     except (socket.gaierror, UnicodeError) as exc:
         raise UnsafeUrlError("This website could not be found") from exc
     if not addresses:
         raise UnsafeUrlError("This website could not be found")
+    checked: list[str] = []
     for address in addresses:
-        _check_ip(ipaddress.ip_address(address.split("%")[0]))  # strip IPv6 zone ("fe80::1%eth0")
+        ip = ipaddress.ip_address(address.split("%")[0])  # strip IPv6 zone ("fe80::1%eth0")
+        _check_ip(ip)
+        if str(ip) not in checked:
+            checked.append(str(ip))
+    return checked
+
+
+async def ensure_public_url(url: str) -> str:
+    """Full SSRF check: the URL is well-formed AND its host name resolves only to public IPs."""
+    url = check_url_format(url)
+    await resolve_public_addresses(urlsplit(url).hostname or "")
     return url
+
+
+# ---------- The connection itself: resolve once, check, connect to that address ----------
+
+
+class PublicOnlyNetworkBackend(httpcore.AsyncNetworkBackend):
+    """
+    httpx's network layer, with the DNS lookup done by us. The connection goes to an address
+    we have just checked, never to a second lookup's answer. TLS and the Host header still
+    use the real host name (httpcore passes it separately), so HTTPS works as normal.
+    """
+
+    def __init__(self) -> None:
+        self._backend = httpcore.AnyIOBackend()
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        try:
+            addresses = await asyncio.wait_for(resolve_public_addresses(host), timeout)
+        except TimeoutError as exc:
+            raise httpcore.ConnectTimeout("DNS lookup timed out") from exc
+        last_error: Exception | None = None
+        for address in addresses:  # e.g. IPv6 then IPv4: all of them were checked above
+            try:
+                return await self._backend.connect_tcp(
+                    address, port, timeout, local_address, socket_options
+                )
+            except httpcore.ConnectError as exc:
+                last_error = exc
+        assert last_error is not None
+        raise last_error
+
+    async def connect_unix_socket(
+        self,
+        path: str,
+        timeout: float | None = None,
+        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        raise UnsafeUrlError(_PRIVATE_MESSAGE)
+
+    async def sleep(self, seconds: float) -> None:
+        await self._backend.sleep(seconds)
+
+
+class PublicOnlyTransport(httpx.AsyncHTTPTransport):
+    """An httpx transport whose connections can only reach public addresses."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Same connection pool httpx builds, with our network backend plugged in
+        self._pool = httpcore.AsyncConnectionPool(
+            ssl_context=httpx.create_ssl_context(),
+            network_backend=PublicOnlyNetworkBackend(),
+        )

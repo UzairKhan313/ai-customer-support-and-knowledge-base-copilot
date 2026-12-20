@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.services.parsers.base import ParsedPage, ParseError
 from app.services.parsers.cleaning import normalize_whitespace
 from app.services.parsers.txt_parser import parse_txt
-from app.services.url_safety import ensure_public_url
+from app.services.url_safety import PublicOnlyTransport, ensure_public_url
 
 USER_AGENT = "AISupportCopilotBot/0.1 (knowledge base ingestion)"
 TIMEOUT = httpx.Timeout(15.0, connect=5.0)
@@ -49,11 +49,16 @@ class ParsedWebPage:
 async def fetch_url(url: str, client: httpx.AsyncClient | None = None) -> FetchedPage:
     """
     Download a web page safely: every redirect hop is re-checked (a public page could
-    redirect to http://127.0.0.1/admin), with a timeout, a size limit and a content-type check.
+    redirect to http://127.0.0.1/admin), and the connection itself only reaches the public
+    address it checked (no DNS rebinding). Plus a timeout, a size limit and a content-type check.
     """
     owns_client = client is None
     client = client or httpx.AsyncClient(
-        timeout=TIMEOUT, follow_redirects=False, headers={"User-Agent": USER_AGENT}
+        transport=PublicOnlyTransport(),  # connects only to the addresses it has checked
+        trust_env=False,  # no HTTP(S)_PROXY from the environment: a proxy would do its own DNS
+        timeout=TIMEOUT,
+        follow_redirects=False,
+        headers={"User-Agent": USER_AGENT},
     )
     try:
         current = url
