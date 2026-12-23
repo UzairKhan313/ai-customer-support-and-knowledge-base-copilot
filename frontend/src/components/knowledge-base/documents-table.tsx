@@ -7,11 +7,11 @@ import { DocumentActions } from "@/components/knowledge-base/document-actions";
 import { StatusBadge } from "@/components/knowledge-base/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDocuments } from "@/hooks/use-documents";
-import { formatDate, isInProgress, SOURCE_TYPE_LABELS } from "@/lib/documents";
+import { formatDate, isBusy, SOURCE_TYPE_LABELS } from "@/lib/documents";
 
 export function DocumentsTable({ orgId }: { orgId: string }) {
   const { data: documents, isPending, isError } = useDocuments(orgId);
-  const processing = documents?.filter((document) => isInProgress(document.status)).length ?? 0;
+  const processing = documents?.filter(isBusy).length ?? 0;
 
   return (
     <Card>
@@ -69,6 +69,14 @@ export function DocumentsTable({ orgId }: { orgId: string }) {
                       </td>
                       <td className="py-3 pr-4">
                         <StatusBadge status={document.status} />
+                        {document.is_updating && (
+                          <p className="mt-1 text-xs text-muted-foreground">Updating…</p>
+                        )}
+                        {document.update_error && (
+                          <p className="mt-1 max-w-56 text-xs text-amber-700 dark:text-amber-400">
+                            Update failed, previous version in use: {document.update_error}
+                          </p>
+                        )}
                         {document.error && (
                           <p className="mt-1 max-w-56 text-xs text-destructive">{document.error}</p>
                         )}

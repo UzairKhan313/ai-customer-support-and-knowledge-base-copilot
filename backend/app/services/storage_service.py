@@ -27,6 +27,14 @@ def document_key(organization_id: uuid.UUID, document_id: uuid.UUID, filename: s
     return f"{organization_id}/{document_id}/{safe_filename(filename)}"
 
 
+def replacement_key(organization_id: uuid.UUID, document_id: uuid.UUID, filename: str) -> str:
+    """
+    A replacement file's own place (M62). It usually has the SAME name as the file it
+    replaces, which must survive until the new version is ready.
+    """
+    return f"{organization_id}/{document_id}/{uuid.uuid4().hex}/{safe_filename(filename)}"
+
+
 class StorageService:
     """Thin async wrapper around an S3-compatible bucket."""
 

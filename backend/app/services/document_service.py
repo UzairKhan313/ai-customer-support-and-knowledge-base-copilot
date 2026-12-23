@@ -60,6 +60,11 @@ def _base_name(filename: str) -> str:
     return filename.replace("\\", "/").rsplit("/", 1)[-1].strip()
 
 
+def display_filename(filename: str) -> str:
+    """The name we store and show (fits the column)."""
+    return _base_name(filename)[:255]
+
+
 def _extension(filename: str) -> str:
     name = _base_name(filename)
     return name[name.rfind(".") :].lower() if "." in name else ""
@@ -146,7 +151,7 @@ async def create_uploaded_document(
     title: str | None = None,
 ) -> Document:
     source_type, content_type = validate_upload(filename, data)
-    original_name = _base_name(filename)[:255]
+    original_name = display_filename(filename)
 
     document = Document(
         organization_id=organization_id,
@@ -328,12 +333,24 @@ async def _promote_duplicate(db: AsyncSession, original: Document) -> Document |
     return successor
 
 
+async def delete_stored_file(storage_key: str | None) -> None:
+    """Best effort: a leftover file is only wasted space, never worth an error."""
+    if not storage_key:
+        return
+    try:
+        await storage.delete(storage_key)
+    except (BotoCoreError, ClientError):
+        logger.warning("Could not delete stored file %s (left orphaned)", storage_key)
+
+
 async def delete_document(db: AsyncSession, document: Document) -> Document | None:
     """
     Delete a document and its file. If it had duplicates, the oldest one takes over:
     it's returned so the caller can queue it for processing.
     """
-    storage_key = document.storage_key
+    storage_keys = [document.storage_key]
+    if document.pending_file:  # deleted while a replacement was waiting (M62)
+        storage_keys.append(document.pending_file["storage_key"])
     successor = await _promote_duplicate(db, document)
 
     # Row first: worst case is an orphan file, never a document pointing to nothing.
@@ -341,10 +358,7 @@ async def delete_document(db: AsyncSession, document: Document) -> Document | No
     await db.delete(document)
     await db.commit()
 
-    if storage_key:
-        try:
-            await storage.delete(storage_key)
-        except (BotoCoreError, ClientError):
-            logger.warning("Could not delete stored file %s (left orphaned)", storage_key)
+    for storage_key in storage_keys:
+        await delete_stored_file(storage_key)
 
     return successor

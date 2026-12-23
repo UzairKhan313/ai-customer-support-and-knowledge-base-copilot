@@ -66,7 +66,8 @@ export function AddUrlDialog({ orgId }: { orgId: string }) {
               Add a web page
             </Heading>
             <p className="mt-1 text-sm text-muted-foreground">
-              We fetch the page once and keep its main text. Use it for help-center or FAQ pages.
+              We keep the page&apos;s main text and check it regularly for changes. Use it for
+              help-center or FAQ pages.
             </p>
 
             <form onSubmit={onSubmit} noValidate className="mt-5 grid gap-4">

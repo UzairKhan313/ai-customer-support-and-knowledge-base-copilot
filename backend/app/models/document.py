@@ -1,12 +1,18 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.types import str_enum
+
+# An update that takes longer than this was lost (the worker was stopped, or gave up)
+UPDATE_TIMEOUT = timedelta(hours=1)
 
 
 class DocumentSourceType(StrEnum):
@@ -70,6 +76,21 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     error: Mapped[str | None] = mapped_column(Text)  # why processing failed (M29)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+    # Updates of a READY document (M62): a replaced file or a re-checked web page. The old
+    # chunks stay searchable (status stays "ready") until the new ones take their place.
+    # update_started_at also identifies the update: a newer one gets a newer value.
+    update_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    update_error: Mapped[str | None] = mapped_column(Text)  # why the last update failed
+    # The replacement file while it waits: storage_key, filename, content_type, ...
+    pending_file: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # pages
+    content_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def is_updating(self) -> bool:
+        started = self.update_started_at
+        return started is not None and datetime.now(UTC) - started < UPDATE_TIMEOUT
 
     def __repr__(self) -> str:
         return f"<Document {self.title!r} {self.status}>"

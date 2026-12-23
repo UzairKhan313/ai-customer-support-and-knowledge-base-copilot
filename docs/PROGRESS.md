@@ -3,7 +3,7 @@
 Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferred
 
 **Current module:** M61 · Documentation & Portfolio (M60 Deployment skipped)
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 ---
 
@@ -115,6 +115,7 @@ Status legend: ⬜ Not started · 🟡 In progress · ✅ Done · ⏭️ Deferre
 | M59 | CI Pipeline | ✅ | 2026-12-19 | `.github/workflows/ci.yml` on every push to main and every PR: backend job (uv, ruff check + format check, pytest with coverage against pgvector Postgres + Redis service containers, model cache) and frontend job (npm ci, eslint, `next typegen` + `tsc`, `next build`) in parallel; no secrets needed; CI badge in the README. Both jobs verified locally from a clean install before pushing |
 | M60 | Deployment | ⏭️ | | Skipped by choice: the project runs locally (docker compose + API + worker + frontend); no public demo for now |
 | M61 | Documentation & Portfolio | ⬜ | | 🏁 Portfolio milestone |
+| M62 | Document Updates | ✅ | 2026-12-23 | Replace a file (`POST /documents/{id}/replace`) or re-check a web page (`POST /documents/{id}/refresh`, plus an hourly worker sweep that re-checks pages every `URL_REFRESH_HOURS`, default 24, 0 = off): `services/document_update_service.py`, migration `aeabddc0afe3`; same document id, old version answers until the new one is ready, chunks swapped in one transaction; unchanged pages (same content hash) aren't embedded again; a failed update keeps the old version and shows `update_error`; 16 tests |
 
 ---
 
@@ -123,6 +124,7 @@ Add one entry each time you finish a module (newest at the top).
 
 | Date | Module | What was done | Issues / learnings |
 |---|---|---|---|
+| 2026-12-23 | M62 | Update in place instead of delete + upload: links, citations and evaluation datasets keep working, and there's never a moment with both versions or none | Copies (duplicates) of a replaced document are NOT processed automatically: that would bring the outdated policy back |
 | 2026-12-21 | Security fix | Closed a DNS-rebinding SSRF hole in URL documents (reported 2026-12-20): the fetch now resolves the host once, checks every address and connects to exactly that address (`PublicOnlyNetworkBackend` / `PublicOnlyTransport` in `url_safety.py`); environment proxies are ignored for these fetches; 10 new tests incl. a real local server that must never be reached | The old check and httpx's connection did two separate DNS lookups, so a hostile DNS server could answer "public" to the check and "127.0.0.1" to the connection |
 | 2026-12-19 | M59 | GitHub Actions CI: backend (ruff + pytest + coverage on real Postgres/Redis containers) and frontend (eslint + types + production build), in parallel, cancelled when a newer push arrives | `next build` type-checks only after route types exist → `next typegen` before `tsc`; checked that the Windows-made package-lock.json installs the Linux builds of Tailwind/SWC/lightningcss with `npm ci` |
 | 2026-12-19 | M58 | Most PRD test areas already had tests from their modules; this added coverage measurement and the missing HTTP auth journey | Coverage first said 84%: async SQLAlchemy switches greenlets, so coverage lost track after every `await db…` → `concurrency = ["thread", "greenlet"]` gives the real 94% |

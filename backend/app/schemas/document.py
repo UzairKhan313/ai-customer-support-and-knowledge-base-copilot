@@ -21,6 +21,10 @@ class DocumentRead(BaseModel):
     error: str | None
     duplicate_of_id: uuid.UUID | None
     uploaded_by_id: uuid.UUID | None
+    is_updating: bool  # a new version is being processed; the old one still answers (M62)
+    update_error: str | None
+    last_checked_at: datetime | None
+    content_updated_at: datetime | None
     created_at: datetime
     updated_at: datetime
 

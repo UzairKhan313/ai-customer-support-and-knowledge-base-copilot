@@ -38,14 +38,53 @@ async def _load_pages(document: Document) -> list[ParsedPage]:
             document.title = page.title[:500]
         return page.pages
 
+    return await load_file(document.storage_key, document.source_type)
+
+
+async def load_file(storage_key: str, source_type: DocumentSourceType) -> list[ParsedPage]:
+    """Download + parse a stored file. Also used for replacement files (M62)."""
     try:
-        data = await storage.download(document.storage_key)
+        data = await storage.download(storage_key)
     except FileNotFoundError as exc:
         raise IngestionError("The uploaded file is missing, please upload it again") from exc
     except (BotoCoreError, ClientError) as exc:
         raise IngestionError("File storage was unavailable, please retry") from exc
     # Parsing is CPU work → thread, so the worker can keep running other jobs
-    return await run_in_threadpool(parse_document, document.source_type, data)
+    return await run_in_threadpool(parse_document, source_type, data)
+
+
+async def build_chunks(
+    document: Document, pages: list[ParsedPage], embedder: EmbeddingService | None = None
+) -> list[DocumentChunk]:
+    """Chunk + embed: rows ready to be saved. The slow part, so nothing is written here."""
+    chunks = chunk_pages(pages)
+    if not chunks:
+        raise IngestionError("No readable text found in this document")
+
+    embedder = embedder or get_embedding_service()
+    vectors = await embedder.aembed_documents(
+        [embedding_input(chunk.text, chunk.heading) for chunk in chunks]
+    )
+    return [
+        DocumentChunk(
+            organization_id=document.organization_id,
+            document_id=document.id,
+            chunk_index=chunk.chunk_index,
+            content=chunk.text,
+            page_number=chunk.page_number,
+            heading=chunk.heading,
+            token_count=estimate_tokens(chunk.text),
+            embedding=vector,
+        )
+        for chunk, vector in zip(chunks, vectors, strict=True)
+    ]
+
+
+async def replace_chunks(db: AsyncSession, document: Document, chunks: list[DocumentChunk]) -> None:
+    """Swap all chunks of a document. Doesn't commit: the caller's transaction does."""
+    await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document.id))
+    db.add_all(chunks)
+    document.chunk_count = len(chunks)
 
 
 async def _mark_failed(db: AsyncSession, document_id: uuid.UUID, message: str) -> None:
@@ -90,31 +129,9 @@ async def ingest_document(
             logger.info("Document %s duplicates %s, skipped", document_id, original.id)
             return DocumentStatus.DUPLICATE
 
-        chunks = chunk_pages(pages)
-        if not chunks:
-            raise IngestionError("No readable text found in this document")
-
-        embedder = embedder or get_embedding_service()
-        vectors = await embedder.aembed_documents(
-            [embedding_input(chunk.text, chunk.heading) for chunk in chunks]
-        )
-
+        chunks = await build_chunks(document, pages, embedder)
         # An earlier attempt may have left chunks behind: replace them
-        await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document.id))
-        db.add_all(
-            DocumentChunk(
-                organization_id=document.organization_id,
-                document_id=document.id,
-                chunk_index=chunk.chunk_index,
-                content=chunk.text,
-                page_number=chunk.page_number,
-                heading=chunk.heading,
-                token_count=estimate_tokens(chunk.text),
-                embedding=vector,
-            )
-            for chunk, vector in zip(chunks, vectors, strict=True)
-        )
-        document.chunk_count = len(chunks)
+        await replace_chunks(db, document, chunks)
         document.status = DocumentStatus.READY
         await db.commit()  # chunks + status in ONE transaction: never "ready" without chunks
         logger.info("Document %s ready (%d chunks)", document_id, len(chunks))

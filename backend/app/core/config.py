@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
     # Uploads
     max_upload_size_mb: int = 10
+    # Web pages are fetched again after this many hours, to notice changes (M62). 0 = never
+    url_refresh_hours: int = 24
 
     # Embeddings (local model)
     embedding_model: str = "BAAI/bge-small-en-v1.5"

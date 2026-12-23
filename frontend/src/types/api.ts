@@ -69,6 +69,10 @@ export type KnowledgeDocument = {
   error: string | null;
   duplicate_of_id: string | null;
   uploaded_by_id: string | null;
+  is_updating: boolean; // a new version is being processed; the old one still answers (M62)
+  update_error: string | null;
+  last_checked_at: string | null; // web pages only
+  content_updated_at: string | null;
   created_at: string;
   updated_at: string;
 };

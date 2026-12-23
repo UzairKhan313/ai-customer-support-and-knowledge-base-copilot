@@ -11,13 +11,18 @@ import { useCurrentOrg } from "@/components/org/org-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDocument, useDocumentChunks } from "@/hooks/use-documents";
 import { ApiError } from "@/lib/api";
-import { formatBytes, formatDate, isInProgress, SOURCE_TYPE_LABELS } from "@/lib/documents";
+import { formatBytes, formatDate, isBusy, SOURCE_TYPE_LABELS } from "@/lib/documents";
 
 export function DocumentDetail({ documentId }: { documentId: string }) {
   const router = useRouter();
   const { currentOrg } = useCurrentOrg();
   const { data: document, isPending, error } = useDocument(currentOrg.id, documentId);
-  const chunks = useDocumentChunks(currentOrg.id, documentId, document?.status === "ready");
+  const chunks = useDocumentChunks(
+    currentOrg.id,
+    documentId,
+    document?.content_updated_at ?? null,
+    document?.status === "ready",
+  );
 
   const backLink = (
     <Link
@@ -51,8 +56,12 @@ export function DocumentDetail({ documentId }: { documentId: string }) {
             <h1 className="truncate text-2xl font-bold tracking-tight">{document.title}</h1>
             <div className="mt-2 flex items-center gap-2">
               <StatusBadge status={document.status} />
-              {isInProgress(document.status) && (
-                <span className="text-xs text-muted-foreground">Updates automatically</span>
+              {isBusy(document) && (
+                <span className="text-xs text-muted-foreground">
+                  {document.is_updating
+                    ? "Processing the new version. The current one is used until it's ready."
+                    : "Updates automatically"}
+                </span>
               )}
             </div>
           </div>
@@ -69,6 +78,12 @@ export function DocumentDetail({ documentId }: { documentId: string }) {
           {document.error}
         </p>
       )}
+      {document.update_error && (
+        <p role="alert" className="rounded-lg bg-amber-500/10 p-3 text-sm">
+          The last update failed, so your assistant still uses the previous version:{" "}
+          {document.update_error}
+        </p>
+      )}
       {document.status === "duplicate" &&
         (document.duplicate_of_id ? (
           <p className="rounded-lg bg-amber-500/10 p-3 text-sm">
@@ -80,8 +95,8 @@ export function DocumentDetail({ documentId }: { documentId: string }) {
           </p>
         ) : (
           <p className="rounded-lg bg-amber-500/10 p-3 text-sm">
-            The original of this duplicate was deleted. Press retry (↻) to process this one
-            instead.
+            The original of this duplicate was deleted or replaced by a new version. Press retry
+            (↻) only if this content is still correct.
           </p>
         ))}
 
@@ -91,6 +106,14 @@ export function DocumentDetail({ documentId }: { documentId: string }) {
             <Detail label="Type">{SOURCE_TYPE_LABELS[document.source_type]}</Detail>
             <Detail label="Chunks">{document.chunk_count}</Detail>
             <Detail label="Added">{formatDate(document.created_at)}</Detail>
+            {document.content_updated_at && (
+              <Detail label="Content updated">{formatDate(document.content_updated_at)}</Detail>
+            )}
+            {document.last_checked_at && (
+              <Detail label="Last checked for changes">
+                {formatDate(document.last_checked_at)}
+              </Detail>
+            )}
             {document.source_url ? (
               <Detail label="Source">
                 <a

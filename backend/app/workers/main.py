@@ -1,7 +1,7 @@
 import logging
 from typing import Any
 
-from arq import func
+from arq import cron, func
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.database import engine
@@ -13,8 +13,10 @@ from app.workers.tasks import (
     check_faithfulness_task,
     ingest_document_task,
     ping_task,
+    refresh_due_pages_task,
     run_evaluation_task,
     run_experiment_task,
+    update_document_task,
 )
 
 logger = logging.getLogger(__name__)
@@ -40,6 +42,7 @@ class WorkerSettings:
     functions = [
         ping_task,
         ingest_document_task,
+        update_document_task,
         # ~5 LLM calls per question, paced for free tiers: allow up to an hour
         func(run_evaluation_task, timeout=3600, max_tries=1),
         # An experiment = up to 3 such runs, one after another
@@ -47,6 +50,9 @@ class WorkerSettings:
         # One judge call after each answer (M57). No retry: an unchecked answer is fine
         func(check_faithfulness_task, timeout=120, max_tries=1),
     ]
+    # Scheduled jobs (M62). It only queues pages that are due, so running it often is cheap.
+    # At startup too: a worker that isn't always on would otherwise miss its minute
+    cron_jobs = [cron(refresh_due_pages_task, minute=7, run_at_startup=True)]
     redis_settings = redis_settings()
     on_startup = startup
     on_shutdown = shutdown

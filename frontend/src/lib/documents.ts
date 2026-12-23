@@ -24,6 +24,11 @@ export function isInProgress(status: DocumentStatus): boolean {
   return status === "pending" || status === "processing";
 }
 
+/** The worker is busy with this document: processing it, or a new version of it (M62). */
+export function isBusy(document: KnowledgeDocument): boolean {
+  return isInProgress(document.status) || document.is_updating;
+}
+
 /** Can the user press "Retry"? Same rule as the backend's document_service.can_retry. */
 export function canRetry(document: KnowledgeDocument): boolean {
   if (document.status === "failed" || document.status === "pending") return true;

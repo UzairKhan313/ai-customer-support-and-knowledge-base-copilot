@@ -1,15 +1,21 @@
 "use client";
 
-import { RotateCwIcon, Trash2Icon } from "lucide-react";
+import { FileUpIcon, RefreshCwIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
+import { FileTrigger } from "react-aria-components";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { useDeleteDocument, useRetryDocument } from "@/hooks/use-documents";
+import {
+  useDeleteDocument,
+  useRefreshDocument,
+  useReplaceDocument,
+  useRetryDocument,
+} from "@/hooks/use-documents";
 import { ApiError } from "@/lib/api";
-import { canRetry } from "@/lib/documents";
+import { ACCEPTED_EXTENSIONS, canRetry, validateFile } from "@/lib/documents";
 import type { KnowledgeDocument } from "@/types/api";
 
-/** Retry + delete buttons, shared by the table and the detail page. */
+/** Retry, replace / refresh and delete buttons, shared by the table and the detail page. */
 export function DocumentActions({
   orgId,
   document,
@@ -20,6 +26,8 @@ export function DocumentActions({
   onDeleted?: () => void;
 }) {
   const retry = useRetryDocument(orgId);
+  const replace = useReplaceDocument(orgId);
+  const refresh = useRefreshDocument(orgId);
   const remove = useDeleteDocument(orgId);
 
   // mutate (not mutateAsync): nothing needs to await the result, so React Query's callbacks
@@ -29,6 +37,32 @@ export function DocumentActions({
       onSuccess: () => toast.success(`Processing "${document.title}" again`),
       onError: (error) =>
         toast.error(error instanceof ApiError ? error.message : "Could not retry this document"),
+    });
+  }
+
+  function handleReplace(file: File | undefined) {
+    if (!file) return;
+    const problem = validateFile(file);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    replace.mutate(
+      { documentId: document.id, file },
+      {
+        onSuccess: () =>
+          toast.success(`Updating "${document.title}". The old version is used until it's ready.`),
+        onError: (error) =>
+          toast.error(error instanceof ApiError ? error.message : "Could not replace this document"),
+      },
+    );
+  }
+
+  function handleRefresh() {
+    refresh.mutate(document.id, {
+      onSuccess: () => toast.success(`Checking "${document.title}" for changes`),
+      onError: (error) =>
+        toast.error(error instanceof ApiError ? error.message : "Could not refresh this page"),
     });
   }
 
@@ -57,6 +91,32 @@ export function DocumentActions({
           <RotateCwIcon />
         </Button>
       )}
+      {document.status === "ready" &&
+        (document.source_type === "url" ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Check ${document.title} for changes`}
+            isDisabled={refresh.isPending || document.is_updating}
+            onPress={handleRefresh}
+          >
+            <RefreshCwIcon />
+          </Button>
+        ) : (
+          <FileTrigger
+            acceptedFileTypes={ACCEPTED_EXTENSIONS}
+            onSelect={(fileList) => handleReplace(fileList?.[0])}
+          >
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Replace ${document.title} with a new version`}
+              isDisabled={replace.isPending || document.is_updating}
+            >
+              <FileUpIcon />
+            </Button>
+          </FileTrigger>
+        ))}
       <Button
         variant="ghost"
         size="icon-sm"

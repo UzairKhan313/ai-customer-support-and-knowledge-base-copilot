@@ -11,7 +11,7 @@ from app.core.queue import QueueUnavailableError, enqueue
 from app.models.chunk import DocumentChunk
 from app.models.document import Document
 from app.schemas.document import ChunkRead, DocumentRead, DocumentUrlCreate
-from app.services import document_service
+from app.services import document_service, document_update_service
 from app.services.document_service import (
     DocumentError,
     FileTooLargeError,
@@ -20,6 +20,7 @@ from app.services.document_service import (
     StorageUnavailableError,
     UnsupportedFileError,
 )
+from app.services.document_update_service import NotUpdatableError
 
 router = APIRouter(tags=["documents"])
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ _STATUS_BY_ERROR: dict[type[DocumentError], int] = {
     InvalidUrlError: status.HTTP_400_BAD_REQUEST,
     FileTooLargeError: status.HTTP_413_CONTENT_TOO_LARGE,
     StorageUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
+    NotUpdatableError: status.HTTP_409_CONFLICT,
 }
 
 
@@ -130,6 +132,53 @@ async def retry_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession)
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The job queue is unavailable, please try again later",
         )
+    return document
+
+
+async def _queue_update(db: DbSession, document: Document) -> None:
+    """Hand a requested update to the worker, or undo the request if Redis is down (M62)."""
+    try:
+        await enqueue("update_document_task", str(document.id))
+    except QueueUnavailableError:
+        await document_update_service.abandon_update(
+            db, document.id, document.update_started_at, error=None
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The job queue is unavailable, please try again later",
+        ) from None
+
+
+@router.post(
+    "/{document_id}/replace", response_model=DocumentRead, status_code=status.HTTP_202_ACCEPTED
+)
+async def replace_document(
+    document_id: uuid.UUID, org: CurrentOrg, db: DbSession, file: UploadFile
+) -> Document:
+    """Upload a new version. The current one keeps answering until the new one is ready."""
+    document = await _get_or_404(db, org, document_id)
+    data = await file.read(settings.max_upload_bytes + 1)
+    try:
+        document = await document_update_service.request_replacement(
+            db, document, file.filename or "upload", data
+        )
+    except DocumentError as error:
+        raise HTTPException(status_code=_STATUS_BY_ERROR[type(error)], detail=str(error)) from None
+    await _queue_update(db, document)
+    return document
+
+
+@router.post(
+    "/{document_id}/refresh", response_model=DocumentRead, status_code=status.HTTP_202_ACCEPTED
+)
+async def refresh_document(document_id: uuid.UUID, org: CurrentOrg, db: DbSession) -> Document:
+    """Fetch a web page again now. Nothing is re-indexed if its text didn't change."""
+    document = await _get_or_404(db, org, document_id)
+    try:
+        document = await document_update_service.request_refresh(db, document)
+    except DocumentError as error:
+        raise HTTPException(status_code=_STATUS_BY_ERROR[type(error)], detail=str(error)) from None
+    await _queue_update(db, document)
     return document
 
 
